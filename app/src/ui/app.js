@@ -116,7 +116,7 @@ function showSec(name,el){
   if(name==='home'){ loadHomeStatus(); }
   if(name==='clean'){ cleanTab('quick'); }
   if(name==='space'){ if(_space)renderSpace(); }
-  if(name==='protect'){ loadSecStatus(); loadAccessStatus(); if(first&&!window._brw)loadBrowserHijack(); else if(window._brw)renderBrowserHijack(window._brw); }
+  if(name==='protect'){ loadSecStatus(); loadAccessStatus(); loadAntivirus(); if(first&&!window._brw)loadBrowserHijack(); else if(window._brw)renderBrowserHijack(window._brw); }
   if(name==='apps'){ if(first){ loadApps(); loadStartup(); if(!window._softUpd)loadSoftUpdatesCount(); } else appCounts(); }
   if(name==='health'){ loadHealth(false); loadDiskInfo(); if(first)loadSysInfo(); }
   if(name==='network'){ if(first)loadNetwork(false); }
@@ -1127,6 +1127,27 @@ async function checkForceQueue(){
   showConfirm(_forcePending.length>1?'Supprimer définitivement ces '+_forcePending.length+' éléments ?':'Supprimer définitivement ?',list+'<br><br>Les programmes qui les utilisent seront arrêtés. Action irréversible.',()=>{ const p=_forcePending; _forcePending=[]; _doForceDelete(p); });
 }
 try{ window.chrome.webview.addEventListener('message',e=>{ if((e.data||{}).cmd==='forcequeue')checkForceQueue(); }); }catch(e){}
+/* Autres antivirus : tant qu'il y en a un, Windows Defender reste en veille. */
+let _avList=[];
+async function loadAntivirus(){
+  const box=$('av-list'); if(!box)return;
+  try{ _avList=((await API.get('/api/security/antivirus',60000))||{}).items||[]; }catch(e){ return; }
+  box.innerHTML=_avList.map((a,k)=>'<div class="prot2-card"><div class="prot2-card-left"><div class="prot2-ico" style="background:var(--warn-bg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v5M12 16h.01"/></svg></div><div><div class="prot2-name">'+esc(a.name)+'</div><div class="prot2-desc">'+(a.installed?'Autre antivirus : Windows Defender reste en veille tant qu’il est installé':'Déjà désinstallé, mais Windows le croit encore là : Defender reste en veille')+'</div></div></div>'
+    +'<div class="prot2-card-right"><button class="prot2-action-btn" onclick="removeAntivirus('+k+')">'+(a.installed?'Désinstaller':'Retirer le reste')+'</button></div></div>').join('');
+}
+function removeAntivirus(k){
+  const a=_avList[k]; if(!a)return;
+  if(a.app){ forceAppObj(a.app); return; } // même suppression complète que dans Applications (avec confirmation)
+  if(a.installed){ showConfirm(esc(a.name)+' : désinstalleur introuvable','OptiPC ne trouve pas ce logiciel dans les programmes installés. Désinstallez-le depuis Windows (Paramètres > Applications) ou avec l’outil de suppression de son éditeur, puis revenez ici.',()=>{}); return; }
+  showConfirm('Retirer '+esc(a.name)+' de Windows ?','Ce logiciel n’est plus installé mais Windows le compte encore comme antivirus. Une fois retiré, Windows Defender reprend la protection.',async()=>{
+    loading(true,'Retrait de '+a.name+'…');
+    let r=null; try{ r=await API.post('/api/security/antivirus/clear',{name:a.name},60000); }catch(e){}
+    loading(false);
+    toast(r&&r.msg?r.msg:'Erreur',r&&r.ok?'ok':'err');
+    if(r&&r.ok)addLog('Antivirus retiré de Windows : '+a.name);
+    loadAntivirus(); loadSecStatus(); loadSecStatusQuiet();
+  });
+}
 function setTelemetry(on){ setAccess('tel',on); const s=$('tel-sub'); if(s)s.textContent=on?'Données envoyées à Microsoft':'Télémétrie désactivée'; }
 
 /* Rapport technicien (impression ou PDF) */

@@ -1112,8 +1112,8 @@ function _renderLiveLines(lines){
   }).join('');
   body.scrollTop=body.scrollHeight;
 }
-async function forceApp(i){
-  const a=_appsData[i];if(!a)return;
+async function forceApp(i){ const a=_appsData[i]; if(a)forceAppObj(a); }
+async function forceAppObj(a){
   showConfirm('Suppression forcee de '+a.name+' ?','Le desinstalleur officiel sera lance, puis OptiPC recherchera et supprimera TOUTES les traces restantes (dossiers, cles de registre, services, taches planifiees, raccourcis), comme un desinstalleur avance. Action irreversible.',async()=>{
     const modal=showLiveLogModal('Suppression forcee de '+a.name);
     _renderLiveLines(['Démarrage de la suppression, veuillez patienter...']);
@@ -1129,13 +1129,13 @@ async function forceApp(i){
       clearInterval(poll);
       try{const d=await API.get('/api/apps/force-uninstall-log',15000);if(d.lines&&d.lines.length)_renderLiveLines(d.lines);}catch(e){}
       const btn=document.getElementById('_livelog-close');
-      if(btn){btn.disabled=false;btn.style.opacity='1';btn.textContent='Fermer';btn.onclick=()=>{document.getElementById('_livelog').remove();loadApps(1);};}
+      if(btn){btn.disabled=false;btn.style.opacity='1';btn.textContent='Fermer';btn.onclick=()=>{document.getElementById('_livelog').remove();loadApps(1);loadAntivirus();};}
       toast(r.stillInstalled?'Traces supprimees — redemarrage conseille':'Supprime !',r.stillInstalled?'info':'ok');
       addLog('Suppression forcee : '+a.name);
     }catch(e){
       clearInterval(poll);
       const btn=document.getElementById('_livelog-close');
-      if(btn){btn.disabled=false;btn.style.opacity='1';btn.textContent='Fermer';btn.onclick=()=>{document.getElementById('_livelog').remove();loadApps(1);};}
+      if(btn){btn.disabled=false;btn.style.opacity='1';btn.textContent='Fermer';btn.onclick=()=>{document.getElementById('_livelog').remove();loadApps(1);loadAntivirus();};}
       toast('Erreur : '+(e.name==='AbortError'?'delai depasse':e.message),'err');
     }
   });

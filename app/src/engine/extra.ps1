@@ -2023,3 +2023,42 @@ function Set-OptiEntretien($b){
         @{success=$true}
     }catch{ @{success=$false;error=$_.Exception.Message} }
 }
+
+# ── Autres antivirus (Norton, McAfee, Avast...) ──────────────────────────────
+# Tant qu'un autre antivirus est inscrit aupres de Windows, Windows Defender reste en veille.
+# On liste ceux que Windows connait, avec le logiciel installe correspondant quand il existe ;
+# un antivirus deja desinstalle mais encore inscrit (« reste ») peut etre retire de la liste de Windows.
+function Get-OptiAntivirusList {
+    $items = @()
+    $apps = @(); try{ $apps = @(Get-AppsFull) }catch{}
+    try{
+        $av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -OperationTimeoutSec 15 -EA SilentlyContinue |
+            Where-Object { $_.displayName -notmatch 'Windows Defender|Microsoft Defender|WindowsDefender' })
+        foreach($a in $av){
+            $name = ([string]$a.displayName).Trim()
+            if(-not $name -or @($items | Where-Object { $_.name -eq $name }).Count){ continue }
+            $exe = [Environment]::ExpandEnvironmentVariables((([string]$a.pathToSignedProductExe) -replace '"','').Trim())
+            $exeOk = [bool]($exe -and (Test-Path -LiteralPath $exe -EA SilentlyContinue))
+            # Logiciel installe correspondant : meme nom, ou meme marque (premier mot : Norton, McAfee, Avast...)
+            $brand = ($name -split '\s+')[0]
+            $app = $apps | Where-Object { $_.name -and ([string]$_.name).IndexOf($name,[StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -First 1
+            if(-not $app -and $brand.Length -ge 4){
+                $app = $apps | Where-Object { $_.name -and ([string]$_.name).StartsWith($brand,[StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
+            }
+            $items += @{ name=$name; installed=[bool]($app -or $exeOk); app=$app }
+        }
+    }catch{}
+    @{ items=@($items); count=@($items).Count }
+}
+function Remove-OptiAntivirusEntry([string]$name){
+    $name = ([string]$name).Trim()
+    if(-not $name -or $name -match 'Defender'){ return @{ok=$false;msg='Nom invalide'} }
+    $cur = @((Get-OptiAntivirusList).items | Where-Object { $_.name -eq $name })
+    if(-not $cur.Count){ return @{ok=$true;msg="$name n'est plus dans la liste de Windows"} }
+    if($cur[0].installed){ return @{ok=$false;msg="$name est encore installe : desinstallez-le d'abord"} }
+    try{
+        Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -EA Stop |
+            Where-Object { ([string]$_.displayName).Trim() -eq $name } | Remove-CimInstance -EA Stop
+    }catch{ return @{ok=$false;msg="Windows a refuse : $($_.Exception.Message)"} }
+    @{ok=$true;msg="$name retire. Windows Defender reprend la protection (redemarrez le PC si besoin)."}
+}

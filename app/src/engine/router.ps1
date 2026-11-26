@@ -170,6 +170,8 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/restore/open$"    { $r = Open-OptiRestoreUI; break }
             "^/api/score/history$"   { $r = Get-OptiScoreHistory; break }
             "^/api/callback$"        { $r = Send-OptiCallbackRequest ([string]$b.prenom) ([string]$b.telephone) ([string]$b.sujet); break }
+            "^/api/security/antivirus$"       { $r = Get-OptiAntivirusList; break }
+            "^/api/security/antivirus/clear$" { $r = Remove-OptiAntivirusEntry ([string]$b.name); break }
             "^/api/browsers/hijack$"  { $r = Get-OptiBrowserHijack; break }
             "^/api/tune$"             { $r = Get-OptiTune; break }
             "^/api/tune/apply$"       { $r = Invoke-OptiTune @($b.ids); break }
