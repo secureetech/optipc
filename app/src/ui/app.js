@@ -1084,30 +1084,49 @@ function cleanWinOld(){
 async function doForceDelete(){
   const path=$('force-del-path').value.trim();
   if(!path){ toast('Indiquez ou choisissez un fichier ou un dossier','info'); return; }
-  showConfirm('Supprimer définitivement ?','« '+esc(path)+' »<br><br>Les programmes qui l’utilisent seront arrêtés. Action irréversible.',()=>_doForceDelete(path));
+  showConfirm('Supprimer définitivement ?','« '+esc(path)+' »<br><br>Les programmes qui l’utilisent seront arrêtés. Action irréversible.',()=>_doForceDelete([path]));
 }
-async function _doForceDelete(path){
-  const st=$('force-del-status');
+/* Supprime de force un ou plusieurs éléments, l'un après l'autre, dans une seule fenêtre de suivi. */
+async function _doForceDelete(paths){
+  const st=$('force-del-status'), n=paths.length;
   if(st)st.innerHTML='<span style="color:var(--orange)">Suppression en cours… suivez le détail dans la fenêtre.</span>';
-  const nm=path.split(/[\\\/]/).filter(Boolean).pop()||path;
-  showLiveLogModal('Suppression forcée de '+_esc(nm));
+  const nom=p=>p.split(/[\\\/]/).filter(Boolean).pop()||p;
+  showLiveLogModal('Suppression forcée de '+(n>1?n+' éléments':_esc(nom(paths[0]))));
   _renderLiveLines(['Démarrage de la suppression, veuillez patienter...']);
-  let last=0;
-  const pull=async()=>{ try{ const d=await API.get('/api/force-log',10000); if(d.lines&&d.lines.length&&d.lines.length!==last){last=d.lines.length;_renderLiveLines(d.lines);} }catch(e){} };
-  const poll=setInterval(pull,700);
-  const finish=(ok,msg)=>{
-    const body=$('_livelog-body');
-    if(body){ body.insertAdjacentHTML('beforeend','<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-weight:700;color:'+(ok?'var(--green)':'var(--red)')+'">'+(ok?'✅ ':'❌ ')+_esc(msg)+'</div>'); body.scrollTop=body.scrollHeight; }
-    const cb=$('_livelog-close'); if(cb){ cb.disabled=false; cb.style.opacity='1'; cb.textContent='Fermer'; cb.onclick=()=>{ const m=$('_livelog'); if(m)m.remove(); }; }
-    if(st)st.innerHTML='<span style="color:'+(ok?'var(--green)':'var(--red)')+'">'+(ok?'✅ ':'❌ ')+_esc(msg)+'</span>';
-  };
-  try{
-    const r=await API.post('/api/force-delete',{path},600000);
-    clearInterval(poll); await pull();
-    if(r.success){ finish(true,r.message); $('force-del-path').value=''; toast('Supprimé !','ok'); addLog('Suppression forcée : '+r.message); }
-    else { finish(false,r.error||'Échec'); toast('Échec','err'); addLog('❌ Suppression forcée : '+(r.error||'échec')); }
-  }catch(e){ clearInterval(poll); await pull(); finish(false,e.name==='AbortError'?'Délai dépassé — redémarrez le PC et réessayez':'Erreur de communication avec le moteur d’OptiPC'); }
+  let done=[], ok=0, lastMsg='';
+  for(const path of paths){
+    let last=-1;
+    const pull=async()=>{ try{ const d=await API.get('/api/force-log',10000); if(d.lines&&d.lines.length&&d.lines.length!==last){ last=d.lines.length; _renderLiveLines(done.concat(d.lines)); return d.lines; } }catch(e){} return null; };
+    const poll=setInterval(pull,700);
+    let r=null;
+    try{ r=await API.post('/api/force-delete',{path},600000); }
+    catch(e){ r={success:false,error:e.name==='AbortError'?'Délai dépassé — redémarrez le PC et réessayez':'Erreur de communication avec le moteur d’OptiPC'}; }
+    clearInterval(poll);
+    let lines=[]; try{ lines=(await API.get('/api/force-log',10000)).lines||[]; }catch(e){}
+    if(r&&r.success){ ok++; lastMsg=r.message; addLog('Suppression forcée : '+nom(path)+' — '+r.message); }
+    else { lastMsg=(r&&r.error)||'Échec'; addLog('❌ Suppression forcée : '+nom(path)+' — '+lastMsg); if(n>1)lines=lines.concat(['ECHEC '+nom(path)+' : '+lastMsg]); }
+    done=done.concat(lines); _renderLiveLines(done);
+  }
+  const all=ok===n, msg=n>1?(ok+' élément(s) supprimé(s) sur '+n):lastMsg;
+  const body=$('_livelog-body');
+  if(body){ body.insertAdjacentHTML('beforeend','<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-weight:700;color:'+(all?'var(--green)':'var(--red)')+'">'+(all?'✅ ':'❌ ')+_esc(msg)+'</div>'); body.scrollTop=body.scrollHeight; }
+  const cb=$('_livelog-close'); if(cb){ cb.disabled=false; cb.style.opacity='1'; cb.textContent='Fermer'; cb.onclick=()=>{ const m=$('_livelog'); if(m)m.remove(); }; }
+  if(st)st.innerHTML='<span style="color:'+(all?'var(--green)':'var(--red)')+'">'+(all?'✅ ':'❌ ')+_esc(msg)+'</span>';
+  if(all){ $('force-del-path').value=''; toast('Supprimé !','ok'); } else toast(ok?'Suppression partielle':'Échec','err');
 }
+/* Clic droit « Suppression forcée avec OptiPC » dans l'Explorateur : les éléments choisis arrivent ici.
+   Rien n'est supprimé sans confirmation. */
+let _forcePending=[];
+async function checkForceQueue(){
+  let d=null; try{ d=await API.get('/api/force-queue',8000); }catch(e){ return; }
+  if(!$('_modal'))_forcePending=[]; // demande précédente annulée ou déjà traitée
+  (d&&d.paths||[]).forEach(p=>{ if(p&&!_forcePending.includes(p))_forcePending.push(p); });
+  if(!_forcePending.length)return;
+  goSec('tools'); const c=$('card-force'); if(c)c.scrollIntoView({block:'start'});
+  const list=_forcePending.slice(0,8).map(p=>'« '+esc(p)+' »').join('<br>')+(_forcePending.length>8?'<br>… et '+(_forcePending.length-8)+' autre(s)':'');
+  showConfirm(_forcePending.length>1?'Supprimer définitivement ces '+_forcePending.length+' éléments ?':'Supprimer définitivement ?',list+'<br><br>Les programmes qui les utilisent seront arrêtés. Action irréversible.',()=>{ const p=_forcePending; _forcePending=[]; _doForceDelete(p); });
+}
+try{ window.chrome.webview.addEventListener('message',e=>{ if((e.data||{}).cmd==='forcequeue')checkForceQueue(); }); }catch(e){}
 function setTelemetry(on){ setAccess('tel',on); const s=$('tel-sub'); if(s)s.textContent=on?'Données envoyées à Microsoft':'Télémétrie désactivée'; }
 
 /* Rapport technicien (impression ou PDF) */
@@ -1260,6 +1279,7 @@ window.onload=async()=>{
   veilleEntretien(); window.addEventListener('focus',veilleEntretien); document.addEventListener('visibilitychange',()=>{ if(!document.hidden)veilleEntretien(); });
   setTimeout(checkEntretien,2500); setInterval(checkEntretien,5000);
   loadHomeStatus();
+  checkForceQueue();
   // Recherche silencieuse d'une mise à jour à chaque ouverture : proposée si disponible.
   setTimeout(async()=>{ const u=await checkUpdate(false); if(u)showUpdatePrompt(u); },4000);
   setInterval(()=>checkUpdate(false),6*3600*1000);

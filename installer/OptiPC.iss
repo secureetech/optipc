@@ -66,6 +66,14 @@ Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterin
 [Registry]
 ; Demarrage avec Windows pour tous les utilisateurs : le lanceur demarre la tache planifiee « OptiPC ».
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "OptiPC"; ValueData: """{app}\OptiPCDemarrage.exe"""; Flags: uninsdeletevalue
+; Clic droit de l'Explorateur sur un fichier ou un dossier : « Suppression forcée avec OptiPC ».
+; Passe par le lanceur sans droits : OptiPC s'ouvre et demande confirmation avant de supprimer.
+Root: HKLM; Subkey: "SOFTWARE\Classes\*\shell\OptiPCSuppressionForcee"; ValueType: string; ValueName: ""; ValueData: "Suppression forcée avec OptiPC"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Classes\*\shell\OptiPCSuppressionForcee"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""
+Root: HKLM; Subkey: "SOFTWARE\Classes\*\shell\OptiPCSuppressionForcee\command"; ValueType: string; ValueName: ""; ValueData: """{app}\OptiPCDemarrage.exe"" -SupprimerDeForce ""%1"""
+Root: HKLM; Subkey: "SOFTWARE\Classes\Directory\shell\OptiPCSuppressionForcee"; ValueType: string; ValueName: ""; ValueData: "Suppression forcée avec OptiPC"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Classes\Directory\shell\OptiPCSuppressionForcee"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""
+Root: HKLM; Subkey: "SOFTWARE\Classes\Directory\shell\OptiPCSuppressionForcee\command"; ValueType: string; ValueName: ""; ValueData: """{app}\OptiPCDemarrage.exe"" -SupprimerDeForce ""%1"""
 
 [InstallDelete]
 ; Restes de la V1 devenus inutiles

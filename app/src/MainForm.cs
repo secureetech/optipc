@@ -169,6 +169,17 @@ namespace OptiPC
             catch { }
         }
 
+        /// <summary>Previent l'interface que des elements attendent une suppression forcee (clic droit).</summary>
+        public void NotifyForceQueue()
+        {
+            try
+            {
+                if (_web != null && _web.CoreWebView2 != null)
+                    _web.CoreWebView2.PostWebMessageAsJson("{\"cmd\":\"forcequeue\"}");
+            }
+            catch { }
+        }
+
         void UpdatePadding()
         {
             var want = WindowState == FormWindowState.Maximized ? new Padding(0) : new Padding(Border, Border - 1, Border, Border);
@@ -381,6 +392,7 @@ namespace OptiPC
                     RouteResult rr;
                     if (path == "/api/browse") rr = await BrowseAsync(ParseQuery(uri.Query, "type"));
                     else if (path == "/api/app/info") rr = new RouteResult { Status = 200, Json = Json.Serialize(AppInfo()) };
+                    else if (path == "/api/force-queue") rr = new RouteResult { Status = 200, Json = Json.Serialize(new { paths = _app.TakeForceQueue() }) };
                     else if (path == "/api/quit") { rr = new RouteResult { Status = 200, Json = "{\"ok\":true}" }; BeginInvoke(new Action(() => _app.Quit())); }
                     else rr = await _engine.CallAsync(path, e.Request.Method, body, uri.Query);
                     var bytes = Encoding.UTF8.GetBytes(rr.Json ?? "null");

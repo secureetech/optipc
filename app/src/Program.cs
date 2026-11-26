@@ -17,7 +17,8 @@ namespace OptiPC
 
             // Le client a desactive OptiPC dans Gestionnaire des taches > Applications de demarrage :
             // on respecte son choix (la tache planifiee de l'ouverture de session ne passe pas outre).
-            if (atLogon && DemarrageDesactiveParLeClient()) return;
+            // (Sauf si un clic droit « Suppression forcée avec OptiPC » attend : c'est le client qui nous appelle.)
+            if (atLogon && DemarrageDesactiveParLeClient() && !SuppressionEnAttente()) return;
 
             bool created;
             using (var mutex = new Mutex(true, "Local\\OptiPC2_Instance", out created))
@@ -44,6 +45,20 @@ namespace OptiPC
                 Application.Run(new OptiApp(atLogon, silent));
                 GC.KeepAlive(mutex);
             }
+        }
+
+        static bool SuppressionEnAttente()
+        {
+            foreach (var racine in new[] { Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData })
+            {
+                try
+                {
+                    var d = System.IO.Path.Combine(Environment.GetFolderPath(racine), "OptiPC", "a-supprimer");
+                    if (System.IO.Directory.Exists(d) && System.IO.Directory.GetFiles(d, "*.txt").Length > 0) return true;
+                }
+                catch { }
+            }
+            return false;
         }
 
         // Entree « OptiPC » de la cle Run desactivee dans le Gestionnaire des taches :

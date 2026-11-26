@@ -31,6 +31,7 @@ namespace OptiPC
         DateTime _nextSchedule = DateTime.Now.AddSeconds(5);
         DateTime _nextNudge = DateTime.Now.AddMinutes(10);
         EventWaitHandle _showEvent;
+        readonly System.Collections.Generic.List<string> _forceQueue = new System.Collections.Generic.List<string>();
 
         public OptiApp(bool atLogon, bool silent)
         {
@@ -156,6 +157,8 @@ namespace OptiPC
             }
             catch { }
 
+            CheckForceQueue();
+
             var now = DateTime.Now;
             if (now >= _nextSchedule && Interlocked.CompareExchange(ref _tickBusy, 1, 0) == 0)
             {
@@ -199,6 +202,46 @@ namespace OptiPC
                     finally { Interlocked.Exchange(ref _tickBusy, 0); }
                 });
             }
+        }
+
+        // Clic droit « Suppression forcée avec OptiPC » : le lanceur depose un petit fichier par
+        // element choisi. On ouvre la fenetre, et l'interface demande confirmation avant de supprimer.
+        void CheckForceQueue()
+        {
+            try
+            {
+                bool found = false;
+                foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) })
+                {
+                    var dir = Path.Combine(root, "OptiPC", "a-supprimer");
+                    if (!Directory.Exists(dir)) continue;
+                    var files = new DirectoryInfo(dir).GetFiles("*.txt");
+                    // Plusieurs fichiers selectionnes arrivent un par un : on attend que la serie soit complete.
+                    if (files.Any(f => (DateTime.UtcNow - f.LastWriteTimeUtc).TotalMilliseconds < 700)) return;
+                    foreach (var f in files.OrderBy(f => f.LastWriteTimeUtc).Take(200))
+                    {
+                        try
+                        {
+                            var p = f.Length <= 8192 ? File.ReadAllText(f.FullName).Trim() : "";
+                            f.Delete();
+                            if (p.Length > 2 && !_forceQueue.Contains(p, StringComparer.OrdinalIgnoreCase)) { _forceQueue.Add(p); found = true; }
+                        }
+                        catch { }
+                    }
+                }
+                if (!found) return;
+                ShowMain();
+                if (_form != null && !_form.IsDisposed) _form.NotifyForceQueue();
+            }
+            catch (Exception ex) { Log.Error("File de suppression forcee", ex); }
+        }
+
+        /// <summary>Elements choisis par clic droit, remis a l'interface (une seule fois).</summary>
+        public string[] TakeForceQueue()
+        {
+            var r = _forceQueue.ToArray();
+            _forceQueue.Clear();
+            return r;
         }
 
         bool IsWindowShown()
