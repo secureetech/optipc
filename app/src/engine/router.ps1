@@ -182,6 +182,7 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/weekly/seen$"     { $r = Set-OptiWeeklySeen; break }
             "^/api/suite$"           { $r = Get-OptiSecureeTechSuite; break }
             "^/api/suite/open$"      { $r = Open-OptiSecureeTechApp ([string]$b.id); break }
+            "^/api/activity$"        { $r = Send-OptiActivity ([string]$b.items_json); break }
             default                  { $status = 404; $r = @{error="Not found"} }
         }
     } catch {

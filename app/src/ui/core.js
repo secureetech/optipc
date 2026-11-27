@@ -161,10 +161,14 @@ function toast(m,t='ok'){const el=document.createElement('div');el.className='to
 function showSuccess(t,s){const o=document.getElementById('success-ov');document.getElementById('success-title').textContent=t;document.getElementById('success-sub').textContent=s;o.style.display='flex';setTimeout(()=>o.classList.add('show'),50);setTimeout(()=>{o.classList.remove('show');setTimeout(()=>o.style.display='none',400)},3000);}
 function confirm2(t,m,ok){document.getElementById('modal-title').textContent=t;document.getElementById('modal-msg').textContent=m;document.getElementById('modal').style.display='flex';document.getElementById('modal-ok').onclick=()=>{closeModal();ok()};}
 function closeModal(){document.getElementById('modal').style.display='none';}
-function addLog(m){
-  const n=new Date().toLocaleTimeString('fr-FR');
-  const entry='['+n+'] '+m;
+// data (facultatif) : l'action a été faite sur le PC -> elle est aussi envoyée à SecureeTech pour le rapport
+// d'intervention (chiffres seulement : octets, menaces, logiciels…). pub : texte envoyé à la place de m
+// quand m contient un chemin de fichier.
+function addLog(m,data,pub){
+  const d=new Date();
+  const entry='['+d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('fr-FR')+'] '+m;
   _logs.unshift(entry);
+  if(data)reportActivity(pub||m,data,d);
   // Persister dans localStorage pour survivre au rechargement
   try{
     const stored=JSON.parse(localStorage.getItem('optipc_logs')||'[]');
@@ -190,6 +194,30 @@ function loadPersistedLogs(){
     renderActivityLog();
   }catch(e){}
 }
+/* ── Historique remonté pour le rapport d'intervention ─────────────── */
+// File d'attente gardée sur le PC : rien n'est perdu hors connexion ou tant que la licence n'est pas activée.
+let _actBusy=false;
+function _actQueue(){try{return JSON.parse(localStorage.getItem('optipc_activity')||'[]');}catch(e){return [];}}
+function reportActivity(msg,data,d){
+  try{const q=_actQueue();q.push({at:(d||new Date()).toISOString(),msg:String(msg).slice(0,300),data});localStorage.setItem('optipc_activity',JSON.stringify(q.slice(-200)));}catch(e){}
+  flushActivity();
+}
+async function flushActivity(){
+  if(_actBusy)return;
+  const lot=_actQueue().slice(0,50);
+  if(!lot.length)return;
+  _actBusy=true;
+  try{
+    // Accents et symboles en \uXXXX : le moteur transmet le texte tel quel, quel que soit l'encodage du poste.
+    const json=JSON.stringify(lot).replace(/[\u0080-\uffff]/g,ch=>'\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'));
+    const r=await API.post('/api/activity',{items_json:json},40000);
+    if(r&&r.ok)localStorage.setItem('optipc_activity',JSON.stringify(_actQueue().slice(lot.length)));
+  }catch(e){}
+  _actBusy=false;
+}
+// « 2,4 GB » -> « 2,4 Go » (affichage) et -> octets (chiffres du rapport)
+function szFr(s){return String(s==null?'':s).replace(/(\d)\.(\d)/g,'$1,$2').replace(/\bTB\b/g,'To').replace(/\bGB\b/g,'Go').replace(/\bMB\b/g,'Mo').replace(/\bKB\b/g,'Ko').replace(/(\d) ?B\b/g,'$1 o');}
+function szBytes(s){const m=String(s==null?'':s).replace(',','.').match(/([\d.]+)\s*(to|tb|go|gb|mo|mb|ko|kb|o|b)\b/i);if(!m)return 0;return Math.round(parseFloat(m[1])*({t:1099511627776,g:1073741824,m:1048576,k:1024}[m[2][0].toLowerCase()]||1));}
 function clearLogs(){_logs=[];try{localStorage.removeItem('optipc_logs');}catch(e){}document.getElementById('activity-log').innerHTML='';}
 function fmtSz(b){if(!b||b<=0)return'0 o';if(b>=1073741824)return(b/1073741824).toFixed(1).replace('.',',')+' Go';if(b>=1048576)return Math.round(b/1048576)+' Mo';if(b>=1024)return Math.round(b/1024)+' Ko';return b+' o';}
 function escS(s){return(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
@@ -306,7 +334,7 @@ async function execRec(id){
     const sel=_cleanItems.filter(i=>i.size>0&&filt(i)).map(i=>i.id);
     if(!sel.length){loading(false);toast('Déjà propre','info');return;}
     const r=await API.post('/api/clean',{selected:sel});
-    loading(false);if(notifOn('notifClean'))showSuccess(r.cleaned+' libérés !','Nettoyage terminé');addLog('Nettoyage: '+r.cleaned);
+    loading(false);if(notifOn('notifClean'))showSuccess(r.cleaned+' libérés !','Nettoyage terminé');addLog('Nettoyage : '+szFr(r.cleaned)+' libérés',{octets:szBytes(r.cleaned)});
     setTimeout(doCare,600);
   }catch(e){toast('Erreur','err');loading(false);}
 }
@@ -315,7 +343,7 @@ async function doOptimize(){
   loading(true,'Optimisation...');
   try{if(!_cleanItems.length){const d=await API.get('/api/analyze');_cleanItems=d.items||[];}
     const sel=_cleanItems.filter(i=>(i.cat==='Windows'||i.cat==='Navigateurs')&&i.size>0).map(i=>i.id);
-    if(sel.length){const r=await API.post('/api/clean',{selected:sel});loading(false);if(notifOn('notifClean'))showSuccess(r.cleaned+' libérés !','Optimisation terminée');addLog('Optimisation: '+r.cleaned);setTimeout(doCare,600);}
+    if(sel.length){const r=await API.post('/api/clean',{selected:sel});loading(false);if(notifOn('notifClean'))showSuccess(r.cleaned+' libérés !','Optimisation terminée');addLog('Optimisation : '+szFr(r.cleaned)+' libérés',{octets:szBytes(r.cleaned)});setTimeout(doCare,600);}
     else{loading(false);toast('PC déjà propre','ok');}
   }catch(e){toast('Erreur','err');loading(false);}
   if(btn){btn.disabled=false;btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> Optimiser maintenant';}
@@ -505,10 +533,10 @@ async function doFix(action,btn){
   const msg=FIX_MSGS[action]||'Correction en cours...';
   showRepairProgress(msg,null);
   if(btn){btn.disabled=true;const orig=btn.innerHTML;btn.innerHTML='<div class="spin" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:middle"></div>';
-    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?'✅ '+r.msg:'❌ Erreur','ok');if(r.ok){addLog(r.msg);setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur de connexion','err');}
+    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?'✅ '+r.msg:'❌ Erreur','ok');if(r.ok){addLog(r.msg,{});setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur de connexion','err');}
     hideRepairProgress();btn.disabled=false;btn.innerHTML=orig;
   } else {
-    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?'✅ '+r.msg:'❌ Erreur','ok');if(r.ok){addLog(r.msg);setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur','err');}
+    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?'✅ '+r.msg:'❌ Erreur','ok');if(r.ok){addLog(r.msg,{});setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur','err');}
     hideRepairProgress();
   }
 }
@@ -806,7 +834,7 @@ async function _thrBulk(kind){
     quar:'Les fichiers seront déplacés dans le coffre de quarantaine (restaurables depuis Paramètres).',
     del:'Les fichiers seront effacés sans retour possible. La quarantaine est plus sûre.'}[kind];
   showConfirm(label+' '+targets.length+' élément(s) ?',txt,async()=>{
-    let ok=0,ko=0,n=0;
+    let ok=0,ko=0,n=0;const noms=[];
     for(const c of targets){
       n++;loading(true,label+' '+n+'/'+targets.length+'...');
       const path=c.dataset.path,name=c.dataset.name;
@@ -815,7 +843,7 @@ async function _thrBulk(kind){
         if(kind==='ignore'){r=await API.post('/api/security/ignore',{path,name},30000);}
         else if(kind==='quar'){r=await API.post('/api/security/quarantine',{path,reason:name},120000);}
         else{r=await API.post('/api/security/remove',{path},120000);}
-        if(r&&r.ok){ok++;const card=c.closest('.threat-card');if(card){card.style.transition='.3s';card.style.opacity=kind==='ignore'?'.35':'0';c.checked=false;c.disabled=true;if(kind!=='ignore')setTimeout(()=>card.remove(),350);}}
+        if(r&&r.ok){ok++;if(name)noms.push(name);const card=c.closest('.threat-card');if(card){card.style.transition='.3s';card.style.opacity=kind==='ignore'?'.35':'0';c.checked=false;c.disabled=true;if(kind!=='ignore')setTimeout(()=>card.remove(),350);}}
         else ko++;
       }catch(e){ko++;}
     }
@@ -823,7 +851,8 @@ async function _thrBulk(kind){
     const all=document.getElementById('thr-all');if(all)all.checked=false;
     _thrCount();
     toast(ok+' élément(s) traité(s)'+(ko?' · '+ko+' échec(s)':''),ko?'info':'ok');
-    addLog(label+' : '+ok+' élément(s)'+(ko?', '+ko+' échec(s)':''));
+    addLog(label+' : '+ok+' élément(s)'+(ko?', '+ko+' échec(s)':''),(kind!=='ignore'&&ok)?{menaces:ok,noms}:null,
+      ok+' menace(s) '+(kind==='quar'?'mise(s) en quarantaine':'supprimée(s)'));
   });
 }
 async function _qTh(btn,path,name){
@@ -832,7 +861,7 @@ async function _qTh(btn,path,name){
     const r=await API.post('/api/security/quarantine',{path,reason:name},120000);
     if(r&&r.ok){
       toast('Mis en quarantaine (restaurable dans Parametres)','ok');
-      addLog('Quarantaine : '+path);
+      addLog('Quarantaine : '+path,{menaces:1,noms:name?[name]:[]},'1 menace mise en quarantaine');
       const c=btn.closest('.threat-card');if(c){c.style.opacity='0';c.style.transition='.4s';setTimeout(()=>c.remove(),400);}
     } else { toast((r&&r.msg)||'Echec','err');btn.disabled=false;btn.innerHTML=orig; }
   }catch(e){toast('Erreur : '+e.message,'err');btn.disabled=false;btn.innerHTML=orig;}
@@ -853,7 +882,7 @@ async function _dTh(btn,path){
     try{
       const r=await API.post('/api/security/remove',{path},120000);
       if(r&&r.ok){
-        toast('Supprime','ok');addLog('Supprime : '+path);
+        toast('Supprimé','ok');addLog('Supprimé : '+path,{menaces:1},'1 menace supprimée');
         const c=btn.closest('.threat-card,.threat-item');if(c){c.style.opacity='0';c.style.transition='.4s';setTimeout(()=>c.remove(),400);}
       } else { toast((r&&r.msg)||'Erreur','err');btn.disabled=false; }
     }catch(e){toast('Erreur : '+e.message,'err');btn.disabled=false;}
@@ -1054,7 +1083,7 @@ async function uninstallApp(i){
           +'<button class="btn-su btn-red" style="display:block;margin-top:10px;font-size:11.5px" onclick="cleanLeftovers('+i+')">Supprimer les residus</button></div>';
       }
       showLogModal((r.message||'Desinstallation terminee')+(r.success&&a.sizeBytes?' — '+fmtBytes(a.sizeBytes)+' liberes':''),r.log,extra);
-      addLog('Desinstallation : '+a.name+(r.success?'':' (incomplete)'));
+      addLog('Désinstallation : '+a.name+(r.success?'':' (incomplète)'),r.success?{logiciels:1,octets:a.sizeBytes||0,noms:[a.name]}:null);
       if(r.stillInstalled)toast('Desinstallation incomplete — voir le detail','info');
       loadApps(1);
     }catch(e){loading(false);toast('Erreur : '+e.message,'err');}
@@ -1069,7 +1098,7 @@ async function cleanLeftovers(i){
     const r=await API.post('/api/apps/leftovers/clean',{app:a},300000);
     loading(false);
     showLogModal(r.message||'Residus supprimes',r.log);
-    addLog('Residus supprimes : '+a.name);
+    addLog('Résidus supprimés : '+a.name,{});
     loadApps(1);
   }catch(e){loading(false);toast('Erreur : '+e.message,'err');}
 }
@@ -1131,7 +1160,7 @@ async function forceApp(i){
       const btn=document.getElementById('_livelog-close');
       if(btn){btn.disabled=false;btn.style.opacity='1';btn.textContent='Fermer';btn.onclick=()=>{document.getElementById('_livelog').remove();loadApps(1);};}
       toast(r.stillInstalled?'Traces supprimees — redemarrage conseille':'Supprime !',r.stillInstalled?'info':'ok');
-      addLog('Suppression forcee : '+a.name);
+      addLog('Suppression forcée : '+a.name,{logiciels:1,noms:[a.name]});
     }catch(e){
       clearInterval(poll);
       const btn=document.getElementById('_livelog-close');
@@ -1146,21 +1175,21 @@ async function deleteSelectedApps(){
   if(!items.length)return;
   const selBytes=items.reduce((t,i)=>t+((_appsData[i]&&_appsData[i].sizeBytes)||0),0);
   showConfirm('Desinstaller '+items.length+' logiciel(s) ?','Les desinstallations seront lancees une par une.'+(selBytes?' Espace a liberer : '+fmtBytes(selBytes)+'.':''),async()=>{
-    let done=0,n=0,freed=0;const lines=[];
+    let done=0,n=0,freed=0;const lines=[],faits=[];
     for(const i of items){
       const a=_appsData[i];if(!a)continue;
       n++;
       loading(true,'Desinstallation '+n+'/'+items.length+' : '+a.name+' — si une fenêtre du logiciel s\'ouvre, validez-la');
       try{
         const r=await API.post('/api/apps/uninstall2',{app:a,mode:'normal'},660000);
-        if(r&&r.success){done++;freed+=(a.sizeBytes||0);lines.push('OK : '+a.name+(a.sizeBytes?' ('+fmtBytes(a.sizeBytes)+')':''));}
+        if(r&&r.success){done++;faits.push(a.name);freed+=(a.sizeBytes||0);lines.push('OK : '+a.name+(a.sizeBytes?' ('+fmtBytes(a.sizeBytes)+')':''));}
         else if(r&&r.stillInstalled){lines.push('A verifier : '+a.name+' — la desinstallation n\'a pas ete confirmee (fenetre fermee ou annulee ?). Cliquez sur Actualiser pour verifier.');}
         else{lines.push('Echec : '+a.name+((r&&r.log&&r.log.length)?' — '+r.log[r.log.length-1]:''));}
       }catch(e){lines.push('Echec : '+a.name+' — '+(e.name==='AbortError'?'delai depasse':e.message));}
     }
     loading(false);
     showLogModal(done+'/'+items.length+' logiciel(s) desinstalle(s)'+(freed?' — '+fmtBytes(freed)+' liberes':''),lines);
-    addLog(done+' logiciel(s) desinstalle(s)'+(freed?' — '+fmtBytes(freed)+' liberes':''));
+    addLog(done+' logiciel(s) désinstallé(s)'+(freed?' — '+szFr(fmtBytes(freed))+' libérés':''),done?{logiciels:done,octets:freed,noms:faits}:null);
     loadApps(1);
   });
 }
@@ -1216,7 +1245,7 @@ async function doRegScan(){
   }
   loading(false);
 }
-async function doRegClean(){const sel=regSelected();if(!sel.length)return;confirm2('Nettoyer le registre','Supprimer '+sel.length+' entrée(s) invalide(s) ? Une sauvegarde est créée avant.',async()=>{loading(true,'Nettoyage du registre…');try{const r=await API.post('/api/registry/clean',{keys:sel.map(i=>i.key)},180000);if(r.failed>0){toast(r.cleaned+' nettoyée(s), '+r.failed+' impossible(s)','err');}else{showSuccess(r.cleaned+' entrées nettoyées (sauvegarde créée)','Registre optimisé');}await doRegScan();}catch(e){toast('Erreur pendant le nettoyage du registre','err');}loading(false);});}
+async function doRegClean(){const sel=regSelected();if(!sel.length)return;confirm2('Nettoyer le registre','Supprimer '+sel.length+' entrée(s) invalide(s) ? Une sauvegarde est créée avant.',async()=>{loading(true,'Nettoyage du registre…');try{const r=await API.post('/api/registry/clean',{keys:sel.map(i=>i.key)},180000);if(r.failed>0){toast(r.cleaned+' nettoyée(s), '+r.failed+' impossible(s)','err');}else{showSuccess(r.cleaned+' entrées nettoyées (sauvegarde créée)','Registre optimisé');}if(r.cleaned>0)addLog('Registre : '+r.cleaned+' entrée(s) invalide(s) corrigée(s), sauvegarde créée',{registre:r.cleaned});await doRegScan();}catch(e){toast('Erreur pendant le nettoyage du registre','err');}loading(false);});}
 
 // ── PARAMS ───────────────────────────────────────────────────────────────────
 async function loadScheduleStatus(){
@@ -1458,7 +1487,7 @@ async function activateLicense(){
       _isPro=true;
       _setProUI(r);
       toast('✅ Premium activé !','ok');
-      addLog('✅ Licence Premium activée');
+      addLog('✅ Licence Premium activée');flushActivity();
       if(st)st.innerHTML='';
     } else {
       if(st)st.innerHTML='<span style="color:var(--red)">❌ '+( r.message||'Clé invalide')+'</span>';
@@ -1731,7 +1760,7 @@ function _rgpdHtml(){
   +'<p><strong>1. Responsable du traitement</strong><br>'+EDITEUR.societe+_edIdentiteSuite()+'. Contact : '+EDITEUR.mail+' &mdash; '+EDITEUR.tel+'.</p>'
   +'<p><strong>1 bis. Representant dans l\u2019Union europeenne</strong><br>L\u2019editeur est etabli hors de l\u2019Union europeenne mais propose OptiPC a des personnes qui y resident : le RGPD s\u2019applique. Conformement a son article 27, un representant dans l\u2019Union est designe pour recevoir vos demandes : '+_edRepUE()+'.</p>'
   +'<p><strong>2. Ce qui reste sur votre ordinateur</strong><br>Les resultats d\u2019analyse, l\u2019historique d\u2019activite, vos reglages et votre cle de licence sont enregistres uniquement sur votre poste, dans votre dossier utilisateur. Vous pouvez les effacer a tout moment depuis Parametres.</p>'
-  +'<p><strong>3. Ce qui est transmis a l\u2019editeur</strong><br>Uniquement si vous activez la version Premium : votre cle de licence, un identifiant technique de l\u2019ordinateur (une empreinte chiffree, qui ne permet pas de vous identifier personnellement), le nom de l\u2019ordinateur, la version de Windows et la version d\u2019OptiPC. Ces informations servent exclusivement a verifier que votre abonnement est valide et a limiter l\u2019usage au nombre de postes souscrits.</p>'
+  +'<p><strong>3. Ce qui est transmis a l\u2019editeur</strong><br>Uniquement si vous activez la version Premium : votre cle de licence, un identifiant technique de l\u2019ordinateur (une empreinte chiffree, qui ne permet pas de vous identifier personnellement), le nom de l\u2019ordinateur, la version de Windows et la version d\u2019OptiPC. Ces informations servent exclusivement a verifier que votre abonnement est valide et a limiter l\u2019usage au nombre de postes souscrits. Lorsqu\u2019une licence ou un essai est actif, le resume des operations d\u2019entretien effectuees (date, type d\u2019operation, espace libere, nombre et nom des menaces ou des logiciels retires) est egalement transmis, afin d\u2019etablir le rapport d\u2019intervention du service d\u2019assistance SecureeTech. Aucun nom ni contenu de fichier personnel n\u2019est transmis.</p>'
   +'<p><strong>4. Achat</strong><br>En cas de souscription, votre nom, votre adresse electronique et vos donnees de facturation sont traites pour executer le contrat et etablir la facture. Le paiement est traite par un prestataire externe : <strong>l\u2019editeur n\u2019a jamais acces au numero complet de votre carte bancaire.</strong></p>'
   +'<p><strong>5. Bases legales</strong><br>Execution du contrat pour la gestion de la licence et de l\u2019abonnement ; obligation legale pour la conservation des documents comptables ; interet legitime pour la securite du service et la lutte contre la fraude.</p>'
   +'<p><strong>6. Duree de conservation</strong><br>Les donnees liees a la licence sont conservees pendant la duree de l\u2019abonnement, puis pendant la duree legale de conservation des pieces comptables. Les donnees locales restent sur votre ordinateur jusqu\u2019a ce que vous les effaciez ou desinstalliez le logiciel.</p>'
@@ -2048,6 +2077,7 @@ window.onload=async()=>{
   }catch(e){}
   loadPersistedLogs();
   await loadProStatus();
+  flushActivity();
   // Controle de licence aupres du serveur : applique immediatement une
   // desactivation faite depuis le tableau de bord. Le serveur limite
   // lui-meme la frequence ; hors ligne, rien n'est coupe.
@@ -2093,7 +2123,7 @@ async function autoScanAndClean(){
     const sel=(d.items||[]).filter(i=>i.size>0&&AUTO.includes(i.id)).map(i=>i.id);
     if(!sel.length){addLog('Nettoyage auto: déjà propre');return {cleaned:'0 B'};}
     const r=await API.post('/api/clean',{selected:sel});
-    addLog('Nettoyage auto: '+r.cleaned+' libérés');
+    addLog('Nettoyage automatique : '+szFr(r.cleaned)+' libérés',{octets:szBytes(r.cleaned)});
     return r;
   }catch(e){addLog('Erreur nettoyage auto');throw e;}
 }

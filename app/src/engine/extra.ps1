@@ -1059,6 +1059,22 @@ function Open-OptiRestoreUI {
     try{ Start-Process "$env:SystemRoot\System32\rstrui.exe" -EA Stop; @{ok=$true} }catch{ @{ok=$false;msg=$_.Exception.Message} }
 }
 
+# ─── HISTORIQUE POUR LE RAPPORT D'INTERVENTION ───────────────────────────────
+# Transmet a SecureeTech le resume des operations faites sur ce PC (nettoyage, menaces
+# supprimees, desinstallations...) : le technicien le retrouve dans le rapport d'intervention
+# remis au client. Rien n'est envoye sans licence active (essai compris) ; l'interface garde
+# les lignes en attente et les renvoie plus tard.
+function Send-OptiActivity([string]$itemsJson){
+    try {
+        if(-not $itemsJson){ return @{ok=$true} }
+        $tok = ''
+        try { $tok = ([IO.File]::ReadAllText((Get-LicenseTokenFile),[Text.Encoding]::UTF8)).Trim() } catch {}
+        if(-not $tok){ return @{ok=$false;reason='sans_licence'} }
+        $r = Invoke-OptiPCWeb ((Get-OptiPCApiBase) + '/v1/activity') 'POST' @{ token=$tok; product='optipc'; items_json=$itemsJson } 30
+        @{ok=[bool]$r.ok}
+    } catch { @{ok=$false} }
+}
+
 # ─── HISTORIQUE DU SCORE ───────────────────────────────────────────────────────
 
 function Add-OptiScoreHistory($score){

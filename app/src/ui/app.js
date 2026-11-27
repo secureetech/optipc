@@ -261,7 +261,7 @@ async function tuneApplyAll(){
   const ids=((window._tune||{}).items||[]).filter(x=>x.todo>0&&TUNE[x.id]&&!TUNE[x.id].manual&&x.id!=='power').map(x=>x.id);
   if(!ids.length){ toast('Tout est déjà optimisé','ok'); return; }
   loading(true,'Optimisation de Windows…');
-  try{ const r=await API.post('/api/tune/apply',{ids},600000); const n=ids.filter(i=>((r.results||{})[i]||{}).ok).length; showSuccess(n+' réglage'+(n>1?'s':'')+' optimisé'+(n>1?'s':''),'Chaque réglage peut être remis comme avant'); }catch(e){ toast('Optimisation impossible','err'); }
+  try{ const r=await API.post('/api/tune/apply',{ids},600000); const n=ids.filter(i=>((r.results||{})[i]||{}).ok).length; showSuccess(n+' réglage'+(n>1?'s':'')+' optimisé'+(n>1?'s':''),'Chaque réglage peut être remis comme avant'); if(n)addLog('Performances : '+n+' réglage(s) optimisé(s)',{}); }catch(e){ toast('Optimisation impossible','err'); }
   loading(false); loadTune();
 }
 async function tuneRevert(id){
@@ -517,7 +517,7 @@ async function startOptimize(){
   if(K.junkLim>0&&!_isPro)note+='<br><b style="color:#FFB27A">Version gratuite : '+fmtB(K.junkLim)+' de fichiers inutiles restent à nettoyer.</b> <a href="#" onclick="openPremium();return false" style="color:#FFB27A">Tout nettoyer avec Premium</a>';
   if(K.limited&&!_isPro)note+='<br><b style="color:#FFB27A">'+K.limited+' élément(s) non traités : la version gratuite est limitée à 500 Mo par passage.</b> <a href="#" onclick="openPremium();return false" style="color:#FFB27A">Passer en Premium</a>';
   $('fix-note').innerHTML=note;
-  addLog('Optimisation : '+fmtB(total)+' récupérés, score '+before+' → '+after);
+  addLog('Optimisation : '+fmtB(total)+' récupérés, note '+before+' → '+after,Object.assign({octets:total,note_avant:+before||0,note_apres:+after||0},K.start?{demarrage:K.start}:{}));
   loadScoreHistory(); loadSecStatusQuiet(); loadDiskInfo();
   if(notifOn('notifClean'))setTimeout(()=>toast(fmtB(total)+' récupérés · score '+after+'/100','ok'),900);
   if(!_isPro)setTimeout(showWelcomeOnce,3500);
@@ -664,7 +664,7 @@ async function runQuickClean(){
     loading(false);
     const c=String(r.cleaned||'0 B').replace(' GB',' Go').replace(' MB',' Mo').replace(' KB',' Ko');
     if(notifOn('notifClean'))showSuccess(c+' libérés !','Nettoyage terminé');
-    addLog('Nettoyage rapide : '+r.cleaned+' libérés');
+    addLog('Nettoyage rapide : '+szFr(r.cleaned)+' libérés',{octets:szBytes(r.cleaned)});
     _qcSel=null; loadQuickClean(true);
   }catch(e){ loading(false); toast('Erreur pendant le nettoyage','err'); }
 }
@@ -775,7 +775,7 @@ async function spaceRemove(){
     try{
       const r=await API.post('/api/space/remove',{paths},600000);
       loading(false);
-      addLog('Espace disque : '+(r.msg||''));
+      addLog('Espace disque : '+(r.msg||''),r.ok===false?null:{});
       if(r.done){
         showConfirm('🗑️ '+String(r.freedStr||'').replace(' GB',' Go').replace(' MB',' Mo')+' dans la Corbeille','Pour récupérer réellement la place sur le disque, il faut vider la Corbeille. Voulez-vous la vider maintenant ?'+(r.limited?'<br><br><b style="color:var(--acc-text)">'+r.limited+' élément(s) non traités : la version gratuite est limitée à 500 Mo par nettoyage.</b>':''),async()=>{
           loading(true,'Vidage de la Corbeille…');
@@ -908,7 +908,7 @@ async function disableUseless(){
   const list=(window._startItems||[]).filter(isUselessStartup); if(!list.length)return;
   loading(true,'Désactivation au démarrage…'); let n=0;
   for(const it of list){ try{ const r=await API.post('/api/startup/toggle',{name:it.name,regPath:it.regPath,enable:false},30000); if(r&&r.ok)n++; }catch(e){} }
-  loading(false); toast(n+' programme'+(n>1?'s':'')+' retiré'+(n>1?'s':'')+' du démarrage','ok'); addLog('Démarrage allégé : '+n+' programme(s)');
+  loading(false); toast(n+' programme'+(n>1?'s':'')+' retiré'+(n>1?'s':'')+' du démarrage','ok'); addLog('Démarrage allégé : '+n+' programme(s) retiré(s)',n?{demarrage:n}:null);
   loadStartup();
 }
 function updateSel(){
@@ -1063,7 +1063,7 @@ async function loadRestorePoints(){
 }
 async function createRestorePoint(){
   loading(true,'Création du point de restauration (jusqu’à 1 minute)…');
-  try{ const r=await API.post('/api/restorepoint',{desc:'OptiPC - point manuel'},300000); toast(r.msg||'Terminé',r.ok?'ok':'err'); addLog('Point de restauration : '+(r.msg||'')); }catch(e){ toast('Erreur','err'); }
+  try{ const r=await API.post('/api/restorepoint',{desc:'OptiPC - point manuel'},300000); toast(r.msg||'Terminé',r.ok?'ok':'err'); addLog('Point de restauration : '+(r.msg||''),r.ok?{}:null,'Point de restauration créé'); }catch(e){ toast('Erreur','err'); }
   loading(false); loadRestorePoints();
 }
 function openRestore(){ showConfirm('Revenir à un point de restauration ?','L’outil de restauration de Windows va s’ouvrir. Choisissez le point voulu : Windows redémarrera pour l’appliquer. Vos documents et photos ne sont pas touchés.',async()=>{ try{ await API.post('/api/restore/open',{}); }catch(e){} }); }
@@ -1077,7 +1077,7 @@ function cleanWinOld(){
   if(it&&!it.size){ toast('Aucun dossier Windows.old sur ce PC','info'); return; }
   ifPro(()=>showConfirm('Supprimer Windows.old ?','Vous ne pourrez plus revenir à la version précédente de Windows. L’opération peut durer plusieurs minutes.',async()=>{
     loading(true,'Suppression de Windows.old…');
-    try{ const r=await API.post('/api/clean',{selected:['winold']},1800000); showSuccess(String(r.cleaned).replace(' GB',' Go')+' libérés','Windows.old supprimé'); addLog('Windows.old supprimé : '+r.cleaned); }catch(e){ toast('Erreur','err'); }
+    try{ const r=await API.post('/api/clean',{selected:['winold']},1800000); showSuccess(String(r.cleaned).replace(' GB',' Go')+' libérés','Windows.old supprimé'); addLog('Windows.old supprimé : '+szFr(r.cleaned)+' libérés',{octets:szBytes(r.cleaned)}); }catch(e){ toast('Erreur','err'); }
     loading(false); loadQuickClean(true);
   }),'La suppression de Windows.old est réservée à Premium (souvent 15 à 25 Go libérés).');
 }
@@ -1103,7 +1103,7 @@ async function _doForceDelete(paths){
     catch(e){ r={success:false,error:e.name==='AbortError'?'Délai dépassé — redémarrez le PC et réessayez':'Erreur de communication avec le moteur d’OptiPC'}; }
     clearInterval(poll);
     let lines=[]; try{ lines=(await API.get('/api/force-log',10000)).lines||[]; }catch(e){}
-    if(r&&r.success){ ok++; lastMsg=r.message; addLog('Suppression forcée : '+nom(path)+' — '+r.message); }
+    if(r&&r.success){ ok++; lastMsg=r.message; addLog('Suppression forcée : '+nom(path)+' — '+r.message,{},'Suppression forcée : 1 élément récalcitrant supprimé'); }
     else { lastMsg=(r&&r.error)||'Échec'; addLog('❌ Suppression forcée : '+nom(path)+' — '+lastMsg); if(n>1)lines=lines.concat(['ECHEC '+nom(path)+' : '+lastMsg]); }
     done=done.concat(lines); _renderLiveLines(done);
   }
@@ -1270,6 +1270,7 @@ window.onload=async()=>{
   applyTheme(); syncSettingsUI();
   loadPersistedLogs();
   try{ await loadProStatus(); }catch(e){}
+  flushActivity();
   setTimeout(async()=>{ try{ const h=await API.post('/api/license/heartbeat',{force:true},30000); if(h&&h.revoked){ _isPro=false; _setFreeUI(); toast(h.message||'Licence désactivée','err'); } else { if(h&&h.warning){ toast(h.warning,'info'); } /* 29/10/2026 : date de fin a jour tout de suite (prolongation faite depuis le CRM) */ if(h&&h.checked&&!h.offline){ try{ await loadProStatus(); }catch(e){} } } }catch(e){} },8000);
   let ok=true;
   try{ const c=await API.get('/api/consent',30000); ok=!!(c&&c.accepted&&c.version===CONSENT_VERSION); }catch(e){ ok=true; }
@@ -1412,7 +1413,7 @@ function repairBrowsers(){
   if(!_isPro){ showProGate('Réparez vos navigateurs détournés en un clic avec Premium : page de démarrage, moteur de recherche, « Géré par votre organisation », raccourcis piégés.'); return; }
   showConfirm('Réparer les navigateurs ?','Chrome, Edge, Brave et Firefox vont être fermés quelques secondes. Vos favoris, mots de passe et historique ne sont pas touchés. Chrome peut ensuite afficher « paramètres réinitialisés » : c’est normal.',async()=>{
     loading(true,'Réparation des navigateurs…');
-    try{ const r=await API.post('/api/browsers/repair',{},180000); loading(false); toast(r.msg||'Terminé',r.ok?'ok':'err'); addLog('Navigateurs : '+(r.msg||'')); loadBrowserHijack(); }
+    try{ const r=await API.post('/api/browsers/repair',{},180000); loading(false); toast(r.msg||'Terminé',r.ok?'ok':'err'); addLog('Navigateurs : '+(r.msg||''),r.ok?{}:null); loadBrowserHijack(); }
     catch(e){ loading(false); toast('Erreur pendant la réparation','err'); }
   });
 }
