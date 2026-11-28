@@ -1921,7 +1921,21 @@ function Invoke-AntiTracking {
 }
 function Remove-ThreatItem {
     param($path)
-    try{if(Test-Path $path -EA SilentlyContinue){Remove-Item $path -Force -EA SilentlyContinue;@{ok=$true;msg='Supprime'}}else{@{ok=$false;msg='Introuvable'}}}catch{@{ok=$false;msg=$_.Exception.Message}}
+    try{
+        if(-not $path){ return @{ok=$false;msg='Chemin vide'} }
+        # Deja parti = objectif atteint : on compte comme un succes (evite le faux "Introuvable" en lot).
+        if(-not (Test-Path -LiteralPath $path -EA SilentlyContinue)){ return @{ok=$true;msg='Deja supprime'} }
+        $item = Get-Item -LiteralPath $path -Force -EA SilentlyContinue
+        $isDir = [bool]($item -and $item.PSIsContainer)
+        # Retirer lecture seule / cache / systeme qui bloquent la suppression (frequent sur les PUP).
+        try{ if($item){ $item.Attributes = [IO.FileAttributes]::Normal } }catch{}
+        if($isDir){ Remove-Item -LiteralPath $path -Force -Recurse -EA Stop }
+        else      { Remove-Item -LiteralPath $path -Force -EA Stop }
+        # Verification reelle : si le fichier est encore la (verrouille par un programme), on le dit au lieu
+        # de pretendre que c'est fait (c'etait la cause des "PUP impossibles a supprimer" affiches comme reussis).
+        if(Test-Path -LiteralPath $path -EA SilentlyContinue){ return @{ok=$false;msg='Element verrouille (un programme l''utilise ?)'} }
+        @{ok=$true;msg='Supprime'}
+    }catch{ @{ok=$false;msg=$_.Exception.Message} }
 }
 function Open-ThreatPath {
     param($path)
