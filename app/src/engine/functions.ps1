@@ -4377,6 +4377,8 @@ function Test-UpdateDue($intervalDays) {
 
 function Get-OptiPCUpdate($force) {
     $cur = Get-OptiPCVersion
+    # Windows 7/8 : l'installateur des mises a jour exige Windows 10, on ne propose donc rien.
+    if([Environment]::OSVersion.Version.Major -lt 10){ return @{ checked = $true; update_available = $false; current = $cur; reason = 'windows_ancien' } }
     if(-not $force -and -not (Test-UpdateDue (1/24))){
         return @{ checked = $false; update_available = $false; current = $cur; reason = 'deja_verifie' }
     }

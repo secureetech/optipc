@@ -1,0 +1,75 @@
+# Installateur d'OptiPC pour Windows 7 SP1 64 bits (non signé).
+# Il installe lui-même ce qui manque à Windows 7 : .NET Framework 4.8, PowerShell 5.1 et WebView2 109.
+# Se lance à chaque envoi sur la branche « win7 » ; l'installateur est à récupérer dans les fichiers joints au lancement.
+name: Installateur Windows 7
+
+on:
+  push:
+    branches: [win7]
+  workflow_dispatch:
+
+env:
+  VERSION: "2.1.11"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Numéro de version dans le moteur
+        shell: pwsh
+        run: |
+          $f = "app/src/engine/functions.ps1"
+          $s = [IO.File]::ReadAllText($f)
+          $n = [regex]::Replace($s, "function Get-OptiPCVersion \{ '[^']*' \}", "function Get-OptiPCVersion { '$env:VERSION' }")
+          if ($n -eq $s) { throw "Get-OptiPCVersion introuvable" }
+          [IO.File]::WriteAllText($f, $n)
+
+      - name: Compilation
+        shell: pwsh
+        run: |
+          dotnet build app/src/OptiPC.csproj -c Release -p:Version=$env:VERSION -p:FileVersion="$env:VERSION.0" -o out/app
+          if ($LASTEXITCODE) { throw "Compilation d'OptiPC échouée" }
+          dotnet build app/launcher/OptiPCDemarrage.csproj -c Release -p:Version=$env:VERSION -p:FileVersion="$env:VERSION.0" -o out/launcher
+          if ($LASTEXITCODE) { throw "Compilation du lanceur échouée" }
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item out/app/OptiPC.exe, out/app/OptiPC.exe.config, out/launcher/OptiPCDemarrage.exe build/
+          Get-ChildItem build | Format-Table Name, Length
+
+      - name: Composants Microsoft pour Windows 7
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory -Force installer/prereq, tmp | Out-Null
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/?linkid=2088631" -OutFile installer/prereq/ndp48-x86-x64-allos-enu.exe
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/?linkid=839523" -OutFile tmp/wmf51.zip
+          Expand-Archive tmp/wmf51.zip tmp/wmf51
+          Get-ChildItem tmp/wmf51 | Format-Table Name, Length
+          Copy-Item (Get-ChildItem tmp/wmf51 -Filter *.msu | Select-Object -First 1).FullName installer/prereq/Win7AndW2K8R2-KB3191566-x64.msu
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile installer/MicrosoftEdgeWebview2Setup.exe
+          foreach ($f in "installer/prereq/ndp48-x86-x64-allos-enu.exe", "installer/MicrosoftEdgeWebview2Setup.exe") {
+            $s = Get-AuthenticodeSignature $f
+            Write-Host "$f : $((Get-Item $f).Length) octets, $($s.Status), $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "Signature Microsoft absente : $f" }
+          }
+          if ((Get-Item installer/prereq/ndp48-x86-x64-allos-enu.exe).Length -lt 50MB) { throw "Ce n'est pas l'installateur complet de .NET 4.8" }
+          $m = Get-Item installer/prereq/Win7AndW2K8R2-KB3191566-x64.msu
+          Write-Host "$($m.Name) : $($m.Length) octets"
+          if ($m.Length -lt 20MB) { throw "Paquet PowerShell 5.1 incomplet" }
+
+      - name: Installateur
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:VERSION" installer\OptiPC-Win7.iss
+          if ($LASTEXITCODE) { throw "Inno Setup a échoué" }
+          Get-ChildItem Setup | Format-Table Name, Length
+          Get-FileHash Setup\*.exe -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OptiPC-Windows7
+          path: Setup/*.exe
+          compression-level: 0

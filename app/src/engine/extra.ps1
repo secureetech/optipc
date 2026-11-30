@@ -1392,6 +1392,13 @@ function Register-OptiStartup($exe){
     # administrateur, cela affichait une fenetre de confirmation a chaque ouverture de
     # session. La 2.0 utilise uniquement la tache planifiee (elevee, sans confirmation).
     try{ Remove-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'OptiPC' -EA SilentlyContinue }catch{}
+    # Windows 7 : pas de commandes ScheduledTask. La tache est creee par l'installateur (schtasks) ;
+    # on verifie seulement qu'elle existe.
+    if(-not (Get-Command Get-ScheduledTask -EA SilentlyContinue)){
+        & "$env:SystemRoot\System32\schtasks.exe" /Query /TN OptiPC 2>$null | Out-Null
+        if($LASTEXITCODE -eq 0){ return @{ok=$true;installed=$true} }
+        return @{ok=$false;installed=$true;error='tache OptiPC absente (Windows 7)'}
+    }
     try{
         $task = Get-ScheduledTask -TaskName 'OptiPC' -EA SilentlyContinue
         $need = $true

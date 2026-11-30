@@ -290,6 +290,8 @@ namespace OptiPC
             {
                 var udf = Path.Combine(Log.DataDir, "WebView2");
                 var opts = new CoreWebView2EnvironmentOptions();
+                // Windows 7/8 : le dernier moteur d'affichage disponible est la version 109.
+                if (Environment.OSVersion.Version.Major < 10) opts.TargetCompatibleBrowserVersion = "109.0.1518.0";
                 _env = await CoreWebView2Environment.CreateAsync(null, udf, opts);
                 await _web.EnsureCoreWebView2Async(_env);
                 var core = _web.CoreWebView2;
