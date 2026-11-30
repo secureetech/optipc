@@ -231,11 +231,11 @@ function svgI(k,s){ return '<svg width="'+(s||22)+'" height="'+(s||22)+'" viewBo
 /* ── Optimisations de Windows ──────────────────────────────────────── */
 // t = titre, d = explication, step = ligne affichée pendant l'optimisation, manual = à lancer à la demande (page Outils).
 const TUNE={
-  disk:{ico:'disk',t:'Disque à optimiser',step:'Disque optimisé',d:'Défragmentation d’un disque dur classique, ou TRIM sur un SSD : OptiPC reconnaît le type de disque',gain:x=>x.kind==='SSD'?'SSD':x.kind==='HDD'?'Disque dur':'Disque'},
+  disk:{ico:'disk',t:'Disque à optimiser',step:'Disque optimisé',d:'Défragmentation d’un disque dur classique, ou TRIM sur un SSD : OptiPC reconnaît le type de disque',gain:x=>x.kind==='SSD'?'SSD':x.kind==='HDD'?'Disque dur':'Disque',manual:true},
   bgapps:{ico:'cpu',t:'Applications qui tournent en arrière-plan',step:'Applications en arrière-plan',d:'Météo, Xbox, Actualités, jeux… tournent sans être ouvertes. Courrier, Photos et Alarmes ne sont pas touchés',gain:x=>String(x.todo)},
   browsers:{ico:'refresh',t:'Navigateurs qui restent en mémoire',step:'Navigateurs fermés pour de bon',d:'Chrome et Edge continuent de tourner une fois fermés, et Edge se précharge au démarrage',gain:x=>String(x.todo)},
   tasks:{ico:'gauge',t:'Tâches planifiées inutiles',step:'Tâches planifiées inutiles',d:'Collecte de données de Windows et des fabricants, qui se réveille toute la journée. Les mises à jour de sécurité ne sont pas touchées',gain:x=>String(x.todo)},
-  faststart:{ico:'rocket',t:'Démarrage rapide de Windows désactivé',step:'Démarrage rapide de Windows',d:'Windows démarre nettement plus vite quand ce réglage est actif',gain:()=>'Démarrage'},
+  faststart:{ico:'rocket',t:'Démarrage rapide de Windows désactivé',step:'Démarrage rapide de Windows',d:'Windows démarre plus vite quand ce réglage est actif. À activer à la demande : sur certains PC il gêne le redémarrage',gain:()=>'Démarrage',manual:true},
   widgets:{ico:'copy',t:'Widgets, Copilot et suggestions',step:'Widgets, Copilot et suggestions',d:'Panneau d’actualités, bouton Copilot, publicités du menu Démarrer et « conseils » de Windows',gain:x=>String(x.todo)},
   power:{ico:'zap',t:'Mode Performances ultimes',step:'Mode Performances ultimes',d:'Mode d’alimentation caché de Windows, réservé aux PC fixes : le PC donne tout, consomme un peu plus',gain:()=>'PC fixe'},
   menus:{ico:'zap',t:'Menus plus réactifs',step:'Menus plus réactifs',d:'Supprime le délai d’ouverture des menus et la transparence',gain:x=>String(x.todo)},
@@ -343,18 +343,21 @@ async function startHomeScan(){
     const sec=Math.round(t); $('scan-count').textContent=done+' / '+total+' contrôles terminés · '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
   },200);
   const R={}; window._scanR=R;
-  const run=(k,p,fmt)=>{ stepSet('ss-',k,'run'); return p.then(v=>{ R[k]=v; done++; stepSet('ss-',k,'done',fmt?fmt(v):''); }).catch(()=>{ R[k]=null; done++; stepSet('ss-',k,'err','indisponible'); }); };
-  await Promise.all([
-    run('junk',API.get('/api/analyze',180000),d=>{ _cleanItems=d.items||[]; window._lastScanData=d; return fmtB(junkBytes(d,true)); }),
-    run('space',API.post('/api/space/scan',{force:true},300000),d=>{ _space=d; window._space=d; return (((d.groups||{}).dups||{}).items||[]).length+' doublons'; }),
-    run('start',API.get('/api/startup',60000),d=>{ const n=(d.items||[]).filter(isUselessStartup).length; return n?n+' inutile'+(n>1?'s':''):'OK'; }),
-    run('sec',API.get('/api/security/status',60000),d=>{ const n=secIssueList(d).length; return n?n+' à corriger':'OK'; }),
-    run('health',API.post('/api/health',{force:false},120000),d=>{ const w=((d||{}).disks||{}).worst; return w==='crit'?'alerte':w==='warn'?'à surveiller':'OK'; }),
-    run('upd',API.post('/api/softupdates',{force:false},180000),d=>d&&d.available?(d.count?d.count+' à mettre à jour':'à jour'):'—'),
-    run('ram',API.get('/api/ram',30000),d=>(d.pct||d.usedPct||0)+' %'),
-    run('tune',API.get('/api/tune',120000),d=>{ window._tune=d; return d.count?d.count+' à optimiser':'OK'; }),
-    run('web',API.get('/api/browsers/hijack',90000),d=>{ renderBrowserHijack(d); return d.count?d.count+' détournement'+(d.count>1?'s':''):'OK'; })
-  ]);
+  const run=(k,p,fmt)=>()=>{ stepSet('ss-',k,'run'); return p().then(v=>{ R[k]=v; done++; stepSet('ss-',k,'done',fmt?fmt(v):''); }).catch(()=>{ R[k]=null; done++; stepSet('ss-',k,'err','indisponible'); }); };
+  /* 30/11/2026 : 2 contrôles à la fois (avant : les 9 ensemble, ce qui figeait les PC à disque dur ou à 4 Go de mémoire). */
+  const jobs=[
+    run('junk',()=>API.get('/api/analyze',180000),d=>{ _cleanItems=d.items||[]; window._lastScanData=d; return fmtB(junkBytes(d,true)); }),
+    run('space',()=>API.post('/api/space/scan',{force:true},300000),d=>{ _space=d; window._space=d; return (((d.groups||{}).dups||{}).items||[]).length+' doublons'; }),
+    run('start',()=>API.get('/api/startup',60000),d=>{ const n=(d.items||[]).filter(isUselessStartup).length; return n?n+' inutile'+(n>1?'s':''):'OK'; }),
+    run('sec',()=>API.get('/api/security/status',60000),d=>{ const n=secIssueList(d).length; return n?n+' à corriger':'OK'; }),
+    run('health',()=>API.post('/api/health',{force:false},120000),d=>{ const w=((d||{}).disks||{}).worst; return w==='crit'?'alerte':w==='warn'?'à surveiller':'OK'; }),
+    run('upd',()=>API.post('/api/softupdates',{force:false},180000),d=>d&&d.available?(d.count?d.count+' à mettre à jour':'à jour'):'—'),
+    run('ram',()=>API.get('/api/ram',30000),d=>(d.pct||d.usedPct||0)+' %'),
+    run('tune',()=>API.get('/api/tune',120000),d=>{ window._tune=d; return d.count?d.count+' à optimiser':'OK'; }),
+    run('web',()=>API.get('/api/browsers/hijack',90000),d=>{ renderBrowserHijack(d); return d.count?d.count+' détournement'+(d.count>1?'s':''):'OK'; })
+  ];
+  let ji=0; const worker=async()=>{ while(ji<jobs.length){ const j=jobs[ji++]; await j(); } };
+  await Promise.all([worker(),worker()]);
   clearInterval(timer);
   $('orb-pct').textContent='100 %'; $('scan-bar').style.width='100%';
   _scanR=R; _scanning=false;

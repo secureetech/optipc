@@ -150,6 +150,21 @@ function Get-DirtyAnalysis {
     @{total=(Format-Size $total);totalBytes=$total;items=@($results);score=[math]::Max(40,$score);ramPct=$ram.pct;winoldSize=$(if($wo){$wo.sizeStr}else{'0 B'})}
 }
 
+# 30/11/2026 : une mise a jour de Windows est en cours d'installation, ou attend un redemarrage.
+# Vider ses fichiers a ce moment-la peut la faire echouer au redemarrage.
+function Test-OptiWindowsUpdateBusy {
+    try{
+        foreach($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired',
+                      'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
+                      'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootInProgress',
+                      'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\PackagesPending'){
+            if(Test-Path -LiteralPath $k -EA SilentlyContinue){ return $true }
+        }
+        if(@(Get-Process -Name 'TiWorker','wusa','SetupHost','WindowsUpdateBox' -EA SilentlyContinue).Count){ return $true }
+    }catch{}
+    $false
+}
+
 function Invoke-Cleaning($selected){
     $cleaned = [long]0
     $map = @{
@@ -194,7 +209,12 @@ function Invoke-Cleaning($selected){
         $limitedBytes = [long]($total - $acc)
         $selected = $keep
     }
+    $wuBusy = $null
     foreach($id in $selected){
+        if(@('wu_dl','wu_cache','delivery') -contains [string]$id){
+            if($null -eq $wuBusy){ $wuBusy = [bool](Test-OptiWindowsUpdateBusy) }
+            if($wuBusy){ continue }
+        }
         if($id -eq "recycle"){try{Clear-RecycleBin -Force -EA SilentlyContinue}catch{};continue}
         if($id -eq "winold"){
             $wp = "$env:SystemDrive\Windows.old"
@@ -1919,12 +1939,42 @@ function Invoke-AntiTracking {
     try{Stop-Service DiagTrack -Force -EA SilentlyContinue;Set-Service DiagTrack -StartupType Disabled -EA SilentlyContinue}catch{}
     @{ok=$true;cleaned=$n;msg="$n fichiers de tracking supprimes"}
 }
+# 30/11/2026 : garde-fou commun a la quarantaine et a la suppression des menaces.
+# Avant, ces deux actions prenaient possession de n'importe quel chemin recu et le
+# deplacaient / l'effacaient (dossiers compris), sans verifier l'emplacement.
+function Test-OptiThreatPathAllowed($path, [bool]$allowDir = $false){
+    try{
+        $p = ([string]$path).Trim().Trim('"').Trim()
+        if(-not $p -or $p -notmatch '^[A-Za-z]:\\'){ return $false }      # fichiers du disque uniquement (pas de registre, pas de reseau)
+        $p = [IO.Path]::GetFullPath($p).TrimEnd('\')
+        $low = $p.ToLower()
+        if(-not (Test-SafeToDelete $p)){ return $false }
+        if(Test-UnderSelfDir $p){ return $false }
+        $sysRoot = ([string]$env:SystemRoot).TrimEnd('\').ToLower()
+        if($sysRoot -and ($low -eq $sysRoot -or $low.StartsWith($sysRoot + '\'))){
+            # Dans Windows, seul le dossier temporaire peut contenir une menace a retirer.
+            if(-not $low.StartsWith($sysRoot + '\temp\')){ return $false }
+        }
+        if($low -match '\\(system volume information|\$recycle\.bin|windowsapps|boot|efi|recovery)(\\|$)'){ return $false }
+        $isDir = $false
+        try{ $isDir = [bool](Get-Item -LiteralPath $p -Force -EA Stop).PSIsContainer }catch{}
+        if($isDir){
+            if(-not $allowDir){ return $false }
+            # Un dossier entier n'est efface que dans les emplacements ou les programmes indesirables s'installent.
+            if($low -notmatch '\\appdata\\(local|locallow|roaming)\\[^\\]+' -and $low -notmatch '^[a-z]:\\programdata\\[^\\]+' -and $low -notmatch '^[a-z]:\\users\\public\\[^\\]+\\[^\\]+' -and $low -notmatch '\\temp\\[^\\]+'){ return $false }
+            if($low -match '\\appdata\\(local|locallow|roaming)\\(microsoft|packages|google|mozilla|bravesoftware|opera software|programs|temp)$'){ return $false }
+            if($low -match '^[a-z]:\\programdata\\(microsoft|package cache|packages)$'){ return $false }
+        }
+        return $true
+    }catch{ return $false }
+}
 function Remove-ThreatItem {
     param($path)
     try{
         if(-not $path){ return @{ok=$false;msg='Chemin vide'} }
         # Deja parti = objectif atteint : on compte comme un succes (evite le faux "Introuvable" en lot).
         if(-not (Test-Path -LiteralPath $path -EA SilentlyContinue)){ return @{ok=$true;msg='Deja supprime'} }
+        if(-not (Test-OptiThreatPathAllowed $path $true)){ return @{ok=$false;msg='Emplacement protege : suppression refusee pour ne pas endommager Windows'} }
         $item = Get-Item -LiteralPath $path -Force -EA SilentlyContinue
         $isDir = [bool]($item -and $item.PSIsContainer)
         # Retirer lecture seule / cache / systeme qui bloquent la suppression (frequent sur les PUP).
@@ -3712,6 +3762,7 @@ function Invoke-Quarantine($path,$reason){
     try{
         $isDir = (Get-Item -LiteralPath $path -Force).PSIsContainer
         if($isDir){ return @{ok=$false;msg='Les dossiers ne peuvent pas etre mis en quarantaine'} }
+        if(-not (Test-OptiThreatPathAllowed $path $false)){ return @{ok=$false;msg='Emplacement protege : mise en quarantaine refusee pour ne pas endommager Windows'} }
         $qd = Get-QuarDir
         $id = [guid]::NewGuid().ToString('N').Substring(0,12)
         $dest = Join-Path $qd ("$id.quar")

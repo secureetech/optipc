@@ -394,7 +394,13 @@ namespace OptiPC
                     else if (path == "/api/app/info") rr = new RouteResult { Status = 200, Json = Json.Serialize(AppInfo()) };
                     else if (path == "/api/force-queue") rr = new RouteResult { Status = 200, Json = Json.Serialize(new { paths = _app.TakeForceQueue() }) };
                     else if (path == "/api/quit") { rr = new RouteResult { Status = 200, Json = "{\"ok\":true}" }; BeginInvoke(new Action(() => _app.Quit())); }
-                    else rr = await _engine.CallAsync(path, e.Request.Method, body, uri.Query);
+                    else
+                    {
+                        // Delai annonce par l'interface pour cette demande : passe ce delai, le moteur arrete le calcul.
+                        int timeoutMs = 0;
+                        try { if (e.Request.Headers.Contains("X-OptiPC-Timeout")) int.TryParse(e.Request.Headers.GetHeader("X-OptiPC-Timeout"), out timeoutMs); } catch { timeoutMs = 0; }
+                        rr = await _engine.CallAsync(path, e.Request.Method, body, uri.Query, timeoutMs);
+                    }
                     var bytes = Encoding.UTF8.GetBytes(rr.Json ?? "null");
                     e.Response = _env.CreateWebResourceResponse(new MemoryStream(bytes), rr.Status, rr.Status == 200 ? "OK" : "Error",
                         "Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store");

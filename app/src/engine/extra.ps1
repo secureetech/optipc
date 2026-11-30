@@ -1844,7 +1844,7 @@ function Get-OptiTune {
     $gm = @($defs.game | Where-Object { Test-OptiRegTodo $_ }).Count
     [void]$items.Add(@{id='game'; todo=$gm; detail=$(if($gm){ 'Désactivé' } else { 'Déjà actif' }); applied=(& $hasUndo 'game')})
 
-    @{ items=@($items); count=@($items | Where-Object { $_.todo -gt 0 -and $_.id -ne 'game' -and $_.id -ne 'power' }).Count }
+    @{ items=@($items); count=@($items | Where-Object { $_.todo -gt 0 -and @('game','power','disk','faststart') -notcontains $_.id }).Count }
 }
 
 function Invoke-OptiTuneOne([string]$id, $st){

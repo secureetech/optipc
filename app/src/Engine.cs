@@ -88,7 +88,8 @@ namespace OptiPC
 
             _pool = RunspaceFactory.CreateRunspacePool(iss);
             _pool.SetMinRunspaces(1);
-            _pool.SetMaxRunspaces(16);
+            // 30/11/2026 : 6 calculs en meme temps au plus (avant : 16, ce qui saturait les PC modestes).
+            _pool.SetMaxRunspaces(6);
             _pool.Open();
         }
 
@@ -159,12 +160,25 @@ namespace OptiPC
             return iss;
         }
 
-        public Task<RouteResult> CallAsync(string path, string method, string body, string query)
+        public Task<RouteResult> CallAsync(string path, string method, string body, string query, int timeoutMs = 0)
         {
-            return Task.Run(() => Call(path, method, body, query));
+            return Task.Run(() => Call(path, method, body, query, timeoutMs));
         }
 
-        public RouteResult Call(string path, string method, string body, string query)
+        // Seules les lectures et les analyses sont arretees : une action qui modifie le PC
+        // (nettoyage, desinstallation, reglage...) va toujours jusqu'au bout, et l'analyse
+        // antivirus garde son propre suivi phase par phase.
+        static readonly string[] StoppablePosts = { "/api/space/scan", "/api/health", "/api/softupdates", "/api/network", "/api/update/check" };
+        static bool Stoppable(string path, string method)
+        {
+            if (string.IsNullOrEmpty(path) || path.StartsWith("/api/scanner/", StringComparison.OrdinalIgnoreCase)) return false;
+            if (string.Equals(method ?? "GET", "GET", StringComparison.OrdinalIgnoreCase)) return true;
+            return Array.IndexOf(StoppablePosts, path.ToLowerInvariant()) >= 0;
+        }
+
+        /// <param name="timeoutMs">Delai au-dela duquel l'interface n'attend plus la reponse : le calcul est
+        /// alors reellement arrete (avant, il continuait dans le moteur et les calculs s'empilaient). 0 = pas de limite.</param>
+        public RouteResult Call(string path, string method, string body, string query, int timeoutMs = 0)
         {
             if (!_ready.Wait(120000) || _pool == null)
                 return new RouteResult { Status = 503, Json = "{\"error\":\"moteur_indisponible\",\"message\":\"" + Esc(_startError ?? "Le moteur d'OptiPC n'a pas demarre.") + "\"}" };
@@ -174,7 +188,19 @@ namespace OptiPC
                 {
                     ps.RunspacePool = _pool;
                     ps.AddScript(EntryScript).AddArgument(path).AddArgument(method ?? "GET").AddArgument(body ?? "").AddArgument(query ?? "");
-                    Collection<PSObject> output = ps.Invoke();
+                    IList<PSObject> output;
+                    if (timeoutMs > 0 && Stoppable(path, method))
+                    {
+                        var pending = ps.BeginInvoke();
+                        if (!pending.AsyncWaitHandle.WaitOne(timeoutMs + 5000))
+                        {
+                            Log.Write("ROUTE " + path + " : delai depasse (" + (timeoutMs / 1000) + " s), calcul arrete");
+                            try { ps.Stop(); } catch { }
+                            return new RouteResult { Status = 504, Json = "{\"error\":\"delai_depasse\",\"message\":\"Le PC n'a pas repondu a temps.\"}" };
+                        }
+                        output = ps.EndInvoke(pending);
+                    }
+                    else output = ps.Invoke();
                     for (int i = output.Count - 1; i >= 0; i--)
                     {
                         var o = output[i];

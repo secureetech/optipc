@@ -80,4 +80,26 @@ jobs:
           $t3 = Get-OptiTune
           foreach($k in 'menus','widgets','bgapps','tasks','browsers'){ $b0 = ($t.items | Where-Object { $_.id -eq $k }).todo; $b3 = ($t3.items | Where-Object { $_.id -eq $k }).todo; Write-Host "  $k : avant=$b0 après retour=$b3"; if($b0 -ne $b3){ throw "$k : état d'origine non retrouvé" } }
           if(($t3.items | Where-Object { $_.applied }).Count){ throw "Des réglages sont encore marqués comme appliqués" }
+          # Garde-fou des menaces (30/11/2026) : ni la quarantaine ni la suppression ne touchent a Windows ou a un dossier personnel.
+          $docs = [Environment]::GetFolderPath('MyDocuments')
+          foreach($bad in "$env:SystemRoot\System32\notepad.exe", "$env:SystemRoot\System32\drivers\etc\hosts", "$env:SystemRoot", "$env:USERPROFILE", "$env:ProgramFiles", 'C:\Users', 'C:\', $docs, 'HKLM:\SOFTWARE\Microsoft', 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft', '\\serveur\partage\x.exe', ''){
+            if(Test-OptiThreatPathAllowed $bad $true){ throw "Garde-fou : chemin protégé accepté ($bad)" }
+          }
+          if((Invoke-Quarantine "$env:SystemRoot\System32\notepad.exe" 'test').ok){ throw "Quarantaine d'un fichier de Windows acceptée" }
+          if((Remove-ThreatItem "$env:SystemRoot\win.ini").ok){ throw "Suppression d'un fichier de Windows acceptée" }
+          if((Remove-ThreatItem $docs).ok -or -not (Test-Path -LiteralPath $docs)){ throw "Suppression du dossier Documents acceptée" }
+          if(-not (Test-Path "$env:SystemRoot\System32\notepad.exe") -or -not (Test-Path "$env:SystemRoot\win.ini")){ throw "Fichier de Windows disparu" }
+          $tf = Join-Path $env:TEMP 'optipc_test_menace.exe'; Set-Content -LiteralPath $tf -Value 'x'
+          $tq = Join-Path $env:TEMP 'optipc_test_quarantaine.exe'; Set-Content -LiteralPath $tq -Value 'x'
+          $td = Join-Path $env:LOCALAPPDATA 'OptiPCTestIndesirable'; New-Item -ItemType Directory -Force (Join-Path $td 'sous') | Out-Null; Set-Content -LiteralPath (Join-Path $td 'sous\a.txt') -Value 'x'
+          if(Test-OptiThreatPathAllowed $td $false){ throw "Garde-fou : dossier accepté en quarantaine" }
+          $r1 = Remove-ThreatItem $tf; if(-not $r1.ok -or (Test-Path -LiteralPath $tf)){ throw "Suppression d'une vraie menace refusée : $($r1.msg)" }
+          $r2 = Remove-ThreatItem $td; if(-not $r2.ok -or (Test-Path -LiteralPath $td)){ throw "Suppression d'un dossier indésirable refusée : $($r2.msg)" }
+          $r3 = Invoke-Quarantine $tq 'test'; if(-not $r3.ok -or (Test-Path -LiteralPath $tq)){ throw "Quarantaine d'une vraie menace refusée : $($r3.msg)" }
+          [void](Remove-QuarItem $r3.id)
+          Write-Host "Garde-fou des menaces : OK"
+          Write-Host ("Mise à jour Windows en cours ou en attente : " + (Test-OptiWindowsUpdateBusy))
+          $tn = Get-OptiTune
+          $auto = @($tn.items | Where-Object { $_.todo -gt 0 -and @('game','power','disk','faststart') -notcontains $_.id }).Count
+          if($tn.count -ne $auto){ throw "Compteur des réglages : la défragmentation ou le démarrage rapide sont encore comptés" }
           Write-Host "TOUT EST BON"

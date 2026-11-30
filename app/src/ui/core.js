@@ -1,6 +1,6 @@
 const OPTI_TOKEN='';
 async function _req(url,opt,ms){
-  opt=Object.assign({},opt||{});opt.headers=Object.assign({},opt.headers||{},{'X-OptiPC-Token':OPTI_TOKEN});
+  opt=Object.assign({},opt||{});opt.headers=Object.assign({},opt.headers||{},{'X-OptiPC-Token':OPTI_TOKEN,'X-OptiPC-Timeout':String(ms||0)});
   const c=new AbortController();
   const t=setTimeout(()=>{try{c.abort()}catch(e){}},ms);
   try{
