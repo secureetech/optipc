@@ -83,10 +83,21 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/apps$"            { $r = @{apps=@(Get-AppsFull)}; break }
             "^/api/apps/refresh$"    { Clear-AppsCache; $r = @{apps=@(Get-AppsFull)}; break }
             "^/api/perf$"            { $r = Get-PerfData; break }
-            "^/api/apps/uninstall2$" { $qq = Use-OptiFreeQuota 'uninstall' 3; if($qq.ok){ $r = Invoke-AppUninstallV2 $b.app $b.mode } else { $r = $qq }; break }
+            "^/api/apps/uninstall2$" {
+                # Une seule desinstallation a la fois (voir Enter-OptiUninstallLock)
+                $lk = Enter-OptiUninstallLock
+                if(-not $lk.ok){ $r = Get-OptiUninstallBusyAnswer }
+                else { try { $qq = Use-OptiFreeQuota 'uninstall' 3; if($qq.ok){ $r = Invoke-AppUninstallV2 $b.app 'normal' } else { $r = $qq } } finally { Exit-OptiUninstallLock $lk } }
+                break
+            }
             "^/api/apps/leftovers$"  { $r = Get-AppLeftovers $b.app; break }
             "^/api/apps/leftovers/clean$" { $r = Invoke-RemoveLeftovers $b.app; break }
-            "^/api/apps/force-uninstall$" { $qq = Use-OptiFreeQuota 'uninstall' 3; if($qq.ok){ $r = Invoke-AppForceUninstall $b.app } else { $r = $qq }; break }
+            "^/api/apps/force-uninstall$" {
+                $lk = Enter-OptiUninstallLock
+                if(-not $lk.ok){ $r = Get-OptiUninstallBusyAnswer }
+                else { try { $qq = Use-OptiFreeQuota 'uninstall' 3; if($qq.ok){ $r = Invoke-AppForceUninstall $b.app } else { $r = $qq } } finally { Exit-OptiUninstallLock $lk } }
+                break
+            }
             "^/api/apps/force-uninstall-log$" { $r = Read-OptiTextLogTail "$env:TEMP\optipc_appforce_log.txt"; break }
             "^/api/security/quarantine$"  { if(Test-IsPro){ $r = Invoke-Quarantine $b.path $b.reason; if($r.ok){ Add-OptiGain 'threats' 1 } } else { $r = @{ok=$false;msg="Fonction reservee a la version Premium"} }; break }
             "^/api/security/ignore$"      { $r = Add-WhiteList $b.path $b.name; break }
@@ -96,8 +107,6 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/quarantine/delete$"    { $r = Remove-QuarItem $b.id; break }
             "^/api/defender/fullscan$"    { $r = Start-DefenderFullScan; break }
             "^/api/defender/status$"      { $r = Get-DefenderScanStatus; break }
-            "^/api/apps/uninstall$"  { $qq = Use-OptiFreeQuota 'uninstall' 3; if($qq.ok){ $r = Invoke-Uninstall $b.uninstallString } else { $r = $qq }; break }
-            "^/api/apps/force$"      { $qq = Use-OptiFreeQuota 'uninstall' 3; if($qq.ok){ $r = ForceRemove-App $b.name $b.uninstallString } else { $r = $qq }; break }
             "^/api/bigfiles$"        { $r = @{files=@(Get-BigFiles)}; break }
             "^/api/duplicates$"      { $r = @{groups=@(Find-Duplicates)}; break }
             "^/api/virtmem$"         { $r = Get-VirtMemInfo; break }

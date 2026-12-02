@@ -153,7 +153,17 @@ namespace OptiPC
                     ps.AddScript("(Format-Size 1048576) + '|' + (Format-Size 0) + '|' + @(Get-ScanPlan 'quick').Count + '|' + [bool](Get-Command Invoke-OptiRoute -EA SilentlyContinue)");
                     var r = ps.Invoke();
                     var s = r.Count > 0 && r[0] != null ? r[0].ToString() : "";
-                    if (s != "1 MB|0 B|15|True")
+                    // Depuis la 2.1.6 les tailles s'affichent en francais (« 1 Mo », « 0 o ») : l'ancienne
+                    // comparaison (« 1 MB|0 B|15|True ») echouait a CHAQUE lancement, et chaque calcul
+                    // rechargeait alors tout le code du moteur (demarrage lent). On verifie le fond, pas la langue.
+                    var parts = s.Split('|');
+                    int plan;
+                    bool ok = parts.Length == 4
+                        && (parts[0] == "1 Mo" || parts[0] == "1 MB")
+                        && (parts[1] == "0 o" || parts[1] == "0 B")
+                        && int.TryParse(parts[2], out plan) && plan >= 10
+                        && parts[3] == "True";
+                    if (!ok)
                         throw new InvalidOperationException("Auto-verification du moteur inattendue : " + s);
                 }
             }
@@ -233,7 +243,12 @@ namespace OptiPC
             using (var ps = PowerShell.Create())
             {
                 ps.RunspacePool = _pool;
-                var full = "if(-not (Get-Command Invoke-OptiRoute -EA SilentlyContinue)){ . ([scriptblock]::Create($OptiSrc)) }\n" + script;
+                // Le script est execute dans son propre bloc, avec les arguments : un « param(...) » en
+                // tete de script n'est valable qu'en premiere instruction, or le chargement du moteur
+                // passe avant. Sans ce bloc, les arguments etaient perdus (l'inscription au demarrage
+                // recevait un chemin vide et echouait a chaque lancement).
+                var full = "if(-not (Get-Command Invoke-OptiRoute -EA SilentlyContinue)){ . ([scriptblock]::Create($OptiSrc)) }\n"
+                         + "& {\n" + script + "\n} @args";
                 ps.AddScript(full);
                 foreach (var a in args) ps.AddArgument(a);
                 return ps.Invoke();

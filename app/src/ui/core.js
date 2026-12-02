@@ -1068,13 +1068,43 @@ function showLogModal(title,lines,extraHtml){
   document.body.appendChild(el);
 }
 
+/* Une seule desinstallation a la fois : deux desinstalleurs lances ensemble se bloquent
+   l'un l'autre et figent le PC. Tant qu'une desinstallation tourne, l'indicateur reste
+   affiche (avant, il disparaissait au bout de 3 minutes alors que le travail continuait). */
+let _uninstBusy=false;
+function _uninstStart(){
+  if(_uninstBusy){toast('Une désinstallation est déjà en cours : attendez qu\'elle se termine','info');return false;}
+  _uninstBusy=true;
+  const b=document.getElementById('btn-del-sel');if(b)b.disabled=true;
+  return true;
+}
+function _uninstLoading(msg){
+  loading(true,msg);
+  if(window._uninstKeep)clearInterval(window._uninstKeep);
+  window._uninstKeep=setInterval(()=>{if(_uninstBusy)loading(true,msg);},60000);
+}
+function _uninstEnd(){
+  _uninstBusy=false;
+  if(window._uninstKeep){clearInterval(window._uninstKeep);window._uninstKeep=null;}
+  loading(false);
+  try{updateSel();}catch(e){}
+}
+/* Reponse du moteur qui n'est PAS une desinstallation : autre desinstallation en cours,
+   ou limite de la version gratuite (la fenetre Premium est deja affichee). */
+function _uninstRefused(r){
+  if(r&&r.busy){toast(r.message||'Une désinstallation est déjà en cours','info');return true;}
+  return !!(r&&r.premium);
+}
+
 async function uninstallApp(i){
   const a=_appsData[i];if(!a)return;
   showConfirm('Desinstaller '+a.name+' ?','Le programme d installation officiel va etre lance. Certains logiciels affichent leur propre fenetre.',async()=>{
-    loading(true,'Desinstallation de '+a.name+'...');
+    if(!_uninstStart())return;
+    _uninstLoading('Désinstallation de '+a.name+' — si une fenêtre du logiciel s\'ouvre, validez-la');
     try{
-      const r=await API.post('/api/apps/uninstall2',{app:a,mode:'normal'},300000);
-      loading(false);
+      const r=await API.post('/api/apps/uninstall2',{app:a,mode:'normal'},720000);
+      _uninstEnd();
+      if(_uninstRefused(r))return;
       const lo=r.leftovers||{};
       let extra='';
       if(lo.count>0){
@@ -1086,7 +1116,7 @@ async function uninstallApp(i){
       addLog('Désinstallation : '+a.name+(r.success?'':' (incomplète)'),r.success?{logiciels:1,octets:a.sizeBytes||0,noms:[a.name]}:null);
       if(r.stillInstalled)toast('Desinstallation incomplete — voir le detail','info');
       loadApps(1);
-    }catch(e){loading(false);toast('Erreur : '+e.message,'err');}
+    }catch(e){_uninstEnd();toast(e.name==='AbortError'?'La désinstallation prend plus de temps que prévu : elle continue, cliquez sur Actualiser dans quelques minutes':'Erreur : '+e.message,e.name==='AbortError'?'info':'err');}
   });
 }
 
@@ -1144,6 +1174,7 @@ function _renderLiveLines(lines){
 async function forceApp(i){
   const a=_appsData[i];if(!a)return;
   showConfirm('Suppression forcee de '+a.name+' ?','Le desinstalleur officiel sera lance, puis OptiPC recherchera et supprimera TOUTES les traces restantes (dossiers, cles de registre, services, taches planifiees, raccourcis), comme un desinstalleur avance. Action irreversible.',async()=>{
+    if(!_uninstStart())return;
     const modal=showLiveLogModal('Suppression forcee de '+a.name);
     _renderLiveLines(['Démarrage de la suppression, veuillez patienter...']);
     let last=0;
@@ -1155,14 +1186,18 @@ async function forceApp(i){
     },800);
     try{
       const r=await API.post('/api/apps/force-uninstall',{app:a},1200000);
-      clearInterval(poll);
+      clearInterval(poll);_uninstEnd();
+      if(_uninstRefused(r)){const lm=document.getElementById('_livelog');if(lm)lm.remove();return;}
       try{const d=await API.get('/api/apps/force-uninstall-log',15000);if(d.lines&&d.lines.length)_renderLiveLines(d.lines);}catch(e){}
       const btn=document.getElementById('_livelog-close');
       if(btn){btn.disabled=false;btn.style.opacity='1';btn.textContent='Fermer';btn.onclick=()=>{document.getElementById('_livelog').remove();loadApps(1);};}
-      toast(r.stillInstalled?'Traces supprimees — redemarrage conseille':'Supprime !',r.stillInstalled?'info':'ok');
-      addLog('Suppression forcée : '+a.name,{logiciels:1,noms:[a.name]});
+      if(r.success===false&&!r.removed){toast(r.message||'Suppression impossible','err');}
+      else{
+        toast(r.stillInstalled?'Traces supprimees — redemarrage conseille':'Supprime !',r.stillInstalled?'info':'ok');
+        addLog('Suppression forcée : '+a.name,{logiciels:1,noms:[a.name]});
+      }
     }catch(e){
-      clearInterval(poll);
+      clearInterval(poll);_uninstEnd();
       const btn=document.getElementById('_livelog-close');
       if(btn){btn.disabled=false;btn.style.opacity='1';btn.textContent='Fermer';btn.onclick=()=>{document.getElementById('_livelog').remove();loadApps(1);};}
       toast('Erreur : '+(e.name==='AbortError'?'delai depasse':e.message),'err');
@@ -1175,19 +1210,27 @@ async function deleteSelectedApps(){
   if(!items.length)return;
   const selBytes=items.reduce((t,i)=>t+((_appsData[i]&&_appsData[i].sizeBytes)||0),0);
   showConfirm('Desinstaller '+items.length+' logiciel(s) ?','Les desinstallations seront lancees une par une.'+(selBytes?' Espace a liberer : '+fmtBytes(selBytes)+'.':''),async()=>{
+    if(!_uninstStart())return;
     let done=0,n=0,freed=0;const lines=[],faits=[];
     for(const i of items){
       const a=_appsData[i];if(!a)continue;
       n++;
-      loading(true,'Desinstallation '+n+'/'+items.length+' : '+a.name+' — si une fenêtre du logiciel s\'ouvre, validez-la');
+      _uninstLoading('Désinstallation '+n+'/'+items.length+' : '+a.name+' — si une fenêtre du logiciel s\'ouvre, validez-la');
       try{
-        const r=await API.post('/api/apps/uninstall2',{app:a,mode:'normal'},660000);
+        const r=await API.post('/api/apps/uninstall2',{app:a,mode:'normal'},720000);
+        const rest=items.length-n+1;
+        if(r&&r.busy){lines.push('Arrêt : une autre désinstallation est déjà en cours. '+rest+' logiciel(s) non traité(s).');break;}
+        if(r&&r.premium){lines.push('Limite de la version gratuite atteinte : '+rest+' logiciel(s) non désinstallé(s).');break;}
         if(r&&r.success){done++;faits.push(a.name);freed+=(a.sizeBytes||0);lines.push('OK : '+a.name+(a.sizeBytes?' ('+fmtBytes(a.sizeBytes)+')':''));}
         else if(r&&r.stillInstalled){lines.push('A verifier : '+a.name+' — la desinstallation n\'a pas ete confirmee (fenetre fermee ou annulee ?). Cliquez sur Actualiser pour verifier.');}
         else{lines.push('Echec : '+a.name+((r&&r.log&&r.log.length)?' — '+r.log[r.log.length-1]:''));}
-      }catch(e){lines.push('Echec : '+a.name+' — '+(e.name==='AbortError'?'delai depasse':e.message));}
+      }catch(e){
+        lines.push('Echec : '+a.name+' — '+(e.name==='AbortError'?'delai depasse':e.message));
+        /* Delai depasse = ce desinstalleur tourne encore : on n'en lance pas un autre par-dessus. */
+        if(e.name==='AbortError'){const rest=items.length-n;if(rest>0)lines.push('Arrêt de la série : '+rest+' logiciel(s) non traité(s). Relancez quand la désinstallation en cours sera terminée.');break;}
+      }
     }
-    loading(false);
+    _uninstEnd();
     showLogModal(done+'/'+items.length+' logiciel(s) desinstalle(s)'+(freed?' — '+fmtBytes(freed)+' liberes':''),lines);
     addLog(done+' logiciel(s) désinstallé(s)'+(freed?' — '+szFr(fmtBytes(freed))+' libérés':''),done?{logiciels:done,octets:freed,noms:faits}:null);
     loadApps(1);

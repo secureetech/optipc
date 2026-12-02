@@ -386,26 +386,6 @@ function Get-Apps {
     }
     @($apps | Sort-Object { [string]$_.name })
 }
-function Invoke-Uninstall($uns){
-    try{
-        if($uns -match "(?i)msiexec"){
-            $g = ""; if($uns -match "(\{[0-9A-Fa-f-]{36}\})"){$g=$matches[1]}
-            if($g){Start-Process msiexec -ArgumentList "/x $g /quiet /norestart" -Wait -EA SilentlyContinue}
-            else{Start-Process msiexec -ArgumentList (($uns -replace "(?i)msiexec\.exe\s*","").Trim()) -Wait -EA SilentlyContinue}
-        } else {Start-Process $uns -Wait -EA SilentlyContinue}
-        @{success=$true}
-    }catch{@{success=$false;error=$_.Exception.Message}}
-}
-function ForceRemove-App($name,$uns){
-    try{
-        Get-Process -EA SilentlyContinue | Where-Object{$_.ProcessName -match [regex]::Escape(($name -split " ")[0])} | Stop-Process -Force -EA SilentlyContinue
-        if($uns){Invoke-Uninstall $uns | Out-Null}
-        @("$env:ProgramFiles\$name","${env:ProgramFiles(x86)}\$name","$env:LOCALAPPDATA\$name","$env:APPDATA\$name") | ForEach-Object {
-            if(Test-Path -LiteralPath $_){Grant-OptiAdminAccess $_ $true;Remove-Item -LiteralPath $_ -Force -Recurse -EA SilentlyContinue}
-        }
-        @{success=$true}
-    }catch{@{success=$false;error=$_.Exception.Message}}
-}
 function Get-BigFiles {
     $files = @()
     try{
@@ -3072,6 +3052,10 @@ function Test-SafeToDelete($p){
     if($n -match '^[a-z]:\\program files( \(x86\))?$'){ return $false }
     if($n -match '^[a-z]:\\(users|programdata|perflogs|recovery|\$recycle\.bin)$'){ return $false }
     if($n -match '^[a-z]:\\users\\[^\\]+$'){ return $false }
+    # Dossiers personnels (Bureau, Documents, Telechargements...) : jamais supprimes en entier,
+    # meme si un logiciel les declare comme dossier d'installation.
+    if($n -match '^[a-z]:\\users\\[^\\]+\\(onedrive[^\\]*\\)?(desktop|bureau|documents|downloads|pictures|images|music|musique|videos|favorites|contacts|links|saved games|searches|appdata|appdata\\locallow)$'){ return $false }
+    if($n -match '^[a-z]:\\users\\[^\\]+\\onedrive[^\\]*$'){ return $false }
     if($n -match '\\program files( \(x86\))?\\(common files|windows ?(nt|defender|mail|photo viewer)?|internet explorer|microsoft|windowsapps|uninstall information)(\\|$)'){ return $false }
     if($n -match '\\appdata\\(local|roaming)(\\microsoft)?$'){ return $false }
     $true
@@ -3242,63 +3226,564 @@ function Get-AppsFull {
 
 function Clear-AppsCache { try{ Remove-Item (Get-OptiCacheFile 'apps') -Force -EA SilentlyContinue }catch{} }
 
-function Get-AppLeftovers($app){
-    $dirs = New-Object System.Collections.ArrayList
-    $keys = New-Object System.Collections.ArrayList
-    $runs = New-Object System.Collections.ArrayList
-    $name = ([string]$app.name) -replace '\s*\(Store\)$',''
-    $pub  = [string]$app.publisher
-    $loc  = [string]$app.installLocation
-    $safe = ($name -replace '[\\/:*?"<>|]','').Trim()
-    $short = ($safe -split '\s+')[0]
-
-    $cand = New-Object System.Collections.ArrayList
-    if($loc){ [void]$cand.Add($loc) }
-    foreach($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA, $env:APPDATA, $env:ProgramData, "$env:LOCALAPPDATA\Programs")){
-        if(-not $root){ continue }
-        $subs = @($safe)
-        if($pub){ $subs += (Join-Path $pub $safe) }
-        foreach($sub in $subs){
-            if(-not $sub){ continue }
-            [void]$cand.Add((Join-Path $root $sub))
+function Get-OptiNormPath($p){
+    # Chemin nettoye : variables developpees, sans guillemets ni "\" final.
+    $s = ([string]$p).Trim().Trim('"').Trim()
+    if(-not $s){ return '' }
+    try{ $s = [Environment]::ExpandEnvironmentVariables($s) }catch{}
+    $s.TrimEnd('\').Trim()
+}
+function Test-OptiPathUnder($path,$root){
+    # Vrai si $path est $root lui-meme ou se trouve dedans. La limite de dossier est
+    # respectee : "C:\Program Files\HPx" n'est PAS dans "C:\Program Files\HP".
+    $a = ([string]$path).ToLower().TrimEnd('\'); $b = ([string]$root).ToLower().TrimEnd('\')
+    if(-not $a -or -not $b){ return $false }
+    ($a -eq $b) -or $a.StartsWith($b + '\')
+}
+function Get-OptiInstallLocations {
+    # Dossier d'installation de TOUS les logiciels du PC (pilotes et composants masques
+    # compris), garde 60 s en memoire : sert a reperer les dossiers partages.
+    if($global:OptiInstLocs -and $global:OptiInstLocsAt -and ((Get-Date) - $global:OptiInstLocsAt).TotalSeconds -lt 60){ return $global:OptiInstLocs }
+    $res = New-Object System.Collections.ArrayList
+    foreach($rp in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')){
+        if(-not(Test-Path $rp -EA SilentlyContinue)){ continue }
+        foreach($k in @(Get-ChildItem $rp -EA SilentlyContinue)){
+            try{
+                $pr = Get-ItemProperty -LiteralPath $k.PSPath -EA SilentlyContinue
+                if(-not $pr){ continue }
+                $l = Get-OptiNormPath $pr.InstallLocation
+                if(-not $l){ continue }
+                [void]$res.Add(@{id=[string]$k.PSChildName;name=([string]$pr.DisplayName).Trim().ToLower();loc=$l})
+            }catch{}
         }
     }
-    foreach($p in ($cand | Select-Object -Unique)){
+    $global:OptiInstLocs = @($res); $global:OptiInstLocsAt = Get-Date
+    $global:OptiInstLocs
+}
+function Test-OptiDirSharedWithOtherApp($dir,$app){
+    # Vrai si un AUTRE logiciel installe a son dossier d'installation dans $dir (ou egal a $dir).
+    # Exemple : "C:\Program Files\HP" contient plusieurs logiciels HP et leurs pilotes.
+    # Deux entrees du meme produit ("Zoom" et "Zoom Updater") ne comptent pas comme partage.
+    $me = (([string]$app.name) -replace '\s*\(Store\)$','').Trim().ToLower()
+    $myId = [string]$app.id
+    foreach($o in @(Get-OptiInstallLocations)){
+        if($myId -and $o.id -eq $myId){ continue }
+        if(-not (Test-OptiPathUnder $o.loc $dir)){ continue }
+        $on = [string]$o.name
+        if(-not $on -or -not $me){ return $true }
+        if($on -eq $me -or $on.Contains($me) -or $me.Contains($on)){ continue }
+        return $true
+    }
+    $false
+}
+function Get-OptiAppOwnDir($app){
+    # Dossier d'installation qui appartient REELLEMENT au logiciel : le seul qu'OptiPC utilise
+    # pour arreter des processus, supprimer des services ou effacer un dossier.
+    # Renvoie '' quand le dossier declare est trop general (Windows, Program Files, Bureau,
+    # Documents...), contient OptiPC, ou est partage avec un autre logiciel. Avant, un logiciel
+    # qui declarait "C:\Windows\System32" ou "C:\Program Files\HP" faisait arreter et supprimer
+    # tout ce qui s'y trouvait : PC fige ou autres logiciels casses.
+    $loc = Get-OptiNormPath $app.installLocation
+    if(-not $loc -or $loc -notmatch '^[A-Za-z]:\\'){ return '' }
+    if(-not (Test-SafeToDelete $loc)){ return '' }
+    if($env:SystemRoot -and (Test-OptiPathUnder $loc $env:SystemRoot)){ return '' }
+    $self = Get-OptiSelfDir
+    if($self -and ((Test-OptiPathUnder $loc $self) -or (Test-OptiPathUnder $self $loc))){ return '' }
+    if(Test-OptiDirSharedWithOtherApp $loc $app){ return '' }
+    $loc
+}
+function Test-OptiSafeAppRegKey($k){
+    # Cles de registre qu'une desinstallation a le droit de supprimer : la cle de
+    # desinstallation du logiciel, ou une cle a son nom sous SOFTWARE. Jamais une cle
+    # de Windows (SOFTWARE\Microsoft, Classes, Policies...).
+    $s = ([string]$k) -replace '^Microsoft\.PowerShell\.Core\\Registry::',''
+    $s = ($s -replace '^(?i)HKEY_LOCAL_MACHINE','HKLM:') -replace '^(?i)HKEY_CURRENT_USER','HKCU:'
+    $s = $s.TrimEnd('\')
+    if($s -match '^(?i)HK(LM|CU):\\SOFTWARE\\(WOW6432Node\\)?Microsoft\\Windows\\CurrentVersion\\Uninstall\\[^\\]+$'){ return $true }
+    $m = [regex]::Match($s,'^(?i)HK(?:LM|CU):\\SOFTWARE\\(?:WOW6432Node\\)?([^\\]+)((?:\\[^\\]+)*)$')
+    if(-not $m.Success){ return $false }
+    $first = $m.Groups[1].Value.Trim().ToLower()
+    if(@('microsoft','classes','policies','wow6432node','windows','clients','registeredapplications') -contains $first){ return $false }
+    if(-not $m.Groups[2].Value){
+        # Cle directement sous SOFTWARE : refuser les cles de fabricants de materiel et de pilotes.
+        if($first.Length -lt 3){ return $false }
+        if(@('intel','amd','nvidia corporation','realtek','khronos','odbc','openssh','partner','defaultuserenvironment','dolby','dts','synaptics','elantech','google','mozilla','adobe','apple inc.','hp','lenovo','dell','asus','acer','samsung','msi','toshiba','huawei') -contains $first){ return $false }
+    }
+    $true
+}
+function Test-OptiMsiBusy {
+    # Windows Installer ne traite qu'une installation a la fois : tant que ce verrou
+    # existe, lancer un autre desinstalleur MSI echoue (code 1618).
+    try{ $mx = [System.Threading.Mutex]::OpenExisting('Global\_MSIExecute'); $mx.Dispose(); return $true }
+    catch [System.UnauthorizedAccessException] { return $true }
+    catch { return $false }
+}
+function Wait-OptiMsiFree([int]$maxMs){
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while((Test-OptiMsiBusy) -and $sw.ElapsedMilliseconds -lt $maxMs){ Start-Sleep -Milliseconds 1000 }
+    -not (Test-OptiMsiBusy)
+}
+function Get-OptiUninstallProcs([datetime]$since){
+    # Processus de desinstallation demarres depuis $since. Lecture directe de la liste des
+    # processus : l'ancienne interrogation WMI toutes les 1,5 s chargeait les PC modestes.
+    $res = New-Object System.Collections.ArrayList
+    foreach($p in [Diagnostics.Process]::GetProcesses()){
         try{
-            if((Test-Path -LiteralPath $p -EA SilentlyContinue) -and (Test-SafeToDelete $p)){
-                $sz = Get-FolderSize $p
-                [void]$dirs.Add(@{path=$p;size=$sz;sizeStr=(Format-Size $sz)})
+            if($p.Id -ne $PID -and $p.Id -gt 4){
+                $n = ([string]$p.ProcessName).ToLower()
+                if($n -match '^(unins|uninst|un_|au_|_iu)|uninstall|setup' -and $n -notmatch 'optipc|trustedinstaller|tiworker'){
+                    $st = $null; try{ $st = $p.StartTime }catch{}
+                    if($st -and $st -ge $since.AddSeconds(-2)){ [void]$res.Add([int]$p.Id) }
+                }
             }
         }catch{}
+        try{ $p.Dispose() }catch{}
+    }
+    @($res)
+}
+function Show-OptiProcessWindow([int]$procId){
+    # Met la fenetre d'un desinstalleur au premier plan : sinon elle s'ouvre DERRIERE OptiPC
+    # et le client attend sans la voir.
+    try{ $w = New-Object -ComObject WScript.Shell; return [bool]$w.AppActivate($procId) }catch{ return $false }
+}
+function Enter-OptiUninstallLock {
+    # Une seule desinstallation a la fois sur le PC : deux desinstalleurs lances en meme
+    # temps se bloquent l'un l'autre et figent l'ordinateur.
+    $mx = $null; $got = $false
+    try{
+        $mx = New-Object System.Threading.Mutex($false,'Local\OptiPC_Desinstallation')
+        try{ $got = $mx.WaitOne(0) }catch [System.Threading.AbandonedMutexException]{ $got = $true }
+    }catch{ $got = $true; $mx = $null }
+    if(-not $got){ try{ $mx.Dispose() }catch{}; return @{ok=$false} }
+    @{ok=$true;mx=$mx}
+}
+function Exit-OptiUninstallLock($lk){
+    if($lk -and $lk.mx){ try{ $lk.mx.ReleaseMutex() }catch{}; try{ $lk.mx.Dispose() }catch{} }
+}
+function Get-OptiUninstallBusyAnswer {
+    @{success=$false;busy=$true;log=@("Une autre desinstallation est deja en cours");message="Une desinstallation est deja en cours : attendez qu'elle se termine"}
+}
+function Start-OptiUninstaller([string]$exe,[string]$argStr,[string]$ws,[int]$limitMs,[bool]$interactive){
+    # Lance un desinstalleur et attend sa fin, sans jamais depasser $limitMs.
+    $proc = if($argStr){ Start-Process $exe -ArgumentList $argStr -PassThru -WindowStyle $ws -EA Stop }
+            else       { Start-Process $exe -PassThru -WindowStyle $ws -EA Stop }
+    if(-not $proc){ return @{started=$false;timedOut=$false;code=-1} }
+    try{ $null = $proc.Handle }catch{}
+    # OptiPC tourne en priorite basse et Windows la transmet a ce qu'il lance :
+    # le desinstalleur, lui, doit travailler a vitesse normale.
+    try{ $proc.PriorityClass = [Diagnostics.ProcessPriorityClass]::Normal }catch{}
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $shown = $false
+    while(-not $proc.WaitForExit(500)){
+        if($interactive -and -not $shown -and $sw.ElapsedMilliseconds -gt 1200){
+            try{ $proc.Refresh(); if($proc.MainWindowHandle -ne [IntPtr]::Zero){ $shown = Show-OptiProcessWindow $proc.Id } }catch{}
+            if($sw.ElapsedMilliseconds -gt 20000){ $shown = $true }
+        }
+        if($sw.ElapsedMilliseconds -ge $limitMs){
+            [void](Invoke-OptiCmd 'taskkill.exe' "/F /T /PID $($proc.Id)" 10000)
+            try{ if(-not $proc.HasExited){ $proc.Kill() } }catch{}
+            return @{started=$true;timedOut=$true;code=-1}
+        }
+    }
+    $code = 0
+    try{ if($null -ne $proc.ExitCode){ $code = [int]$proc.ExitCode } }catch{}
+    @{started=$true;timedOut=$false;code=$code}
+}
+function Wait-OptiUninstallEnd($app, [datetime]$since, [int]$maxMs, $liveLog, [bool]$interactive){
+    # POURQUOI : beaucoup de desinstalleurs (Zoom, Teams, Discord...) lancent
+    # une copie d'eux-memes puis quittent tout de suite avec le code 0. La
+    # vraie desinstallation (et sa fenetre de confirmation) continue apres.
+    # On attend donc que l'entree disparaisse, tant qu'un processus de
+    # desinstallation lance depuis le debut de l'operation tourne encore
+    # (ou que Windows Installer travaille).
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $idle = [Diagnostics.Stopwatch]::StartNew()
+    $nextBeat = 15
+    $shown = @{}
+    while($sw.ElapsedMilliseconds -lt $maxMs){
+        if(-not (Test-OptiAppStillInstalled $app)){ return $true }
+        $ids = @(Get-OptiUninstallProcs $since)
+        if($interactive){ foreach($i in $ids){ if(-not $shown[$i]){ if(Show-OptiProcessWindow $i){ $shown[$i] = $true } } } }
+        if($ids.Count -gt 0 -or (Test-OptiMsiBusy)){ $idle.Restart() }
+        elseif($idle.ElapsedMilliseconds -gt 10000){ break }
+        $sec = [int]($sw.ElapsedMilliseconds/1000)
+        if($liveLog -and $sec -ge $nextBeat){
+            & $liveLog "Desinstallation en cours... ($sec s) - repondez a la fenetre du logiciel si elle s'affiche"
+            $nextBeat += 15
+        }
+        Start-Sleep -Milliseconds 2000
+    }
+    -not (Test-OptiAppStillInstalled $app)
+}
+
+function Invoke-AppUninstallV2($app,$mode,$liveLog){
+    $log = New-Object System.Collections.ArrayList
+    # Chaque ligne ajoutee au journal part aussi en direct vers l'interface
+    # (suppression forcee), au lieu d'arriver seulement a la fin.
+    $L = { param($m) [void]$log.Add($m); if($liveLog){ try{ & $liveLog $m }catch{} } }
+    $name = ([string]$app.name) -replace '\s*\(Store\)$',''
+    if((Get-OptiAppKind $name ([string]$app.publisher) ([string]$app.id)) -eq 'essential'){
+        return @{success=$false;log=@("Element indispensable au fonctionnement du PC : desinstallation bloquee par OptiPC");message="$name est necessaire au PC : OptiPC ne le supprime pas"}
+    }
+    $isForce = ($mode -eq 'force')
+
+    if([string]$app.type -eq 'uwp'){
+        $rr = $null
+        try{ $rr = Remove-OptiStoreApp ([string]$app.id) }catch{ $rr = @{ok=$false;msg=$_.Exception.Message} }
+        Clear-AppsCache
+        if($rr.ok){
+            & $L ("Application Microsoft Store desinstallee")
+            return @{success=$true;log=@($log);message="$name desinstalle"}
+        }
+        return @{success=$false;log=@("Echec : $($rr.msg)");message="Impossible de desinstaller $name"}
     }
 
-    if($app.regKey){ [void]$keys.Add([string]$app.regKey) }
-    if($pub -and $safe){
-        foreach($hive in @('HKCU:\SOFTWARE','HKLM:\SOFTWARE','HKLM:\SOFTWARE\WOW6432Node')){
-            foreach($sub in @("$pub\$safe", "$safe")){
-                $rk = Join-Path $hive $sub
-                try{ if(Test-Path $rk -EA SilentlyContinue){ [void]$keys.Add($rk) } }catch{}
-            }
+    if($isForce){
+        # Arret des processus, services et taches du logiciel : uniquement dans un dossier
+        # qui lui appartient vraiment (voir Get-OptiAppOwnDir).
+        $own = Get-OptiAppOwnDir $app
+        if(-not $own){
+            if([string]$app.installLocation){ & $L ("Dossier d'installation general ou partage avec un autre logiciel : processus et services laisses en place par securite") }
+        } else {
+            $protected = @('system','idle','registry','smss','csrss','wininit','services','lsass','lsaiso','winlogon','dwm','svchost','explorer','fontdrvhost','memcompression','spoolsv','sihost','taskhostw','ctfmon','conhost','dllhost','wmiprvse','audiodg','runtimebroker','msmpeng','securityhealthservice','trustedinstaller','tiworker','msiexec','optipc','optipcdemarrage')
+            $killed = 0
+            try{
+                foreach($p in (Get-Process -EA SilentlyContinue)){
+                    try{
+                        if($p.Id -eq $PID -or $protected -contains ([string]$p.ProcessName).ToLower()){ continue }
+                        $pp = $null
+                        try{ $pp = [string]$p.Path }catch{}
+                        if($pp -and (Test-OptiPathUnder $pp $own)){
+                            [void](Invoke-OptiCmd 'taskkill.exe' "/F /T /PID $($p.Id)" 10000)
+                            $killed++; & $L "Processus arrete : $($p.ProcessName)"
+                        }
+                    }catch{}
+                }
+            }catch{}
+            if($killed -gt 0){ & $L ("$killed processus arrete(s)") }
+
+            $svcN = 0
+            try{
+                foreach($s in (Get-CimInstance Win32_Service -EA SilentlyContinue)){
+                    $sp = ([string]$s.PathName).Trim()
+                    if($sp -match '^"([^"]+)"'){ $sp = $matches[1] }
+                    if($sp -and (Test-OptiPathUnder $sp $own)){
+                        try{ Stop-Service $s.Name -Force -EA SilentlyContinue }catch{}
+                        try{ [void](Invoke-OptiCmd 'sc.exe' "delete `"$($s.Name)`"" 15000); $svcN++; & $L "Service supprime : $($s.Name)" }catch{}
+                    }
+                }
+            }catch{}
+            if($svcN -gt 0){ & $L ("$svcN service(s) supprime(s)") }
+
+            $tskN = 0
+            try{
+                foreach($t in (Get-ScheduledTask -EA SilentlyContinue | Where-Object { $_.TaskPath -notmatch '^\\Microsoft\\' })){
+                    $hit = $false
+                    foreach($a in $t.Actions){
+                        $ex = Get-OptiNormPath $a.Execute
+                        if($ex -and (Test-OptiPathUnder $ex $own)){ $hit = $true }
+                    }
+                    if($hit){ try{ Unregister-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -Confirm:$false -EA SilentlyContinue; $tskN++ }catch{} }
+                }
+            }catch{}
+            if($tskN -gt 0){ & $L ("$tskN tache(s) planifiee(s) supprimee(s)") }
         }
     }
 
+    $uns = [string]$app.quietUninstall
+    $silent = [bool]$uns
+    if(-not $uns){ $uns = [string]$app.uninstallString }
+    $exitOk = $true
+    if($uns){
+        try{
+            $uns = [Environment]::ExpandEnvironmentVariables($uns)
+            $exe = $null; $argStr = ''; $isMsi = $false
+            if($uns -match '(?i)msiexec'){
+                $g = ''
+                if($uns -match '(\{[0-9A-Fa-f-]{36}\})'){ $g = $matches[1] }
+                $exe = 'msiexec.exe'
+                $argStr = if($g){ "/x $g /qn /norestart" } else { ($uns -replace '(?i).*msiexec(\.exe)?\s*','') + ' /qn /norestart' }
+                $silent = $true; $isMsi = $true
+            } else {
+                if($uns -match '^\s*"([^"]+)"\s*(.*)$'){ $exe = $matches[1]; $argStr = $matches[2] }
+                elseif($uns -match '^\s*(.+?\.exe)(\s+(.*))?$'){ $exe = $matches[1]; $argStr = [string]$matches[3] }
+                else { $exe = $uns; $argStr = '' }
+                if($exe -and -not (Test-Path -LiteralPath $exe)){
+                    & $L ("Desinstalleur introuvable sur le disque : $exe")
+                    $exe = $null; $exitOk = $false
+                }
+                if($exe -and -not $silent){
+                    # Mode silencieux uniquement si le type d'installeur est reconnu.
+                    # Avant : fenetre cachee + arguments au hasard => assistant invisible
+                    # qui attendait un clic pendant 2 min (gel en selection multiple).
+                    switch(Get-OptiInstallerKind $exe){
+                        'inno' { $argStr = ($argStr + ' /VERYSILENT /SUPPRESSMSGBOXES /NORESTART').Trim(); $silent = $true }
+                        'nsis' {
+                            if($argStr -notmatch '(^|\s)/S(\s|$)'){ $argStr = ($argStr + ' /S').Trim() }
+                            if($argStr -notmatch '_\?='){ $argStr = "$argStr _?=" + (Split-Path $exe -Parent) }
+                            $silent = $true
+                        }
+                    }
+                }
+            }
+            if($exe){
+                # Windows Installer ne fait qu'une operation a la fois : si le logiciel precedent
+                # n'a pas fini (selection multiple), on attend au lieu d'echouer.
+                if($isMsi -and (Test-OptiMsiBusy)){
+                    & $L ("Windows termine une autre installation : attente...")
+                    [void](Wait-OptiMsiFree 90000)
+                }
+                $ws    = if($silent){ 'Hidden' } else { 'Normal' }
+                $limit = if($silent){ 180000 } else { 480000 }
+                if(-not $silent){ & $L ("Desinstalleur interactif : suivez les instructions a l'ecran") }
+                else { & $L ("Desinstallation silencieuse en cours...") }
+                $launchedAt = Get-Date
+                $run = Start-OptiUninstaller $exe $argStr $ws $limit (-not $silent)
+                if($isMsi -and -not $run.timedOut -and $run.code -eq 1618){
+                    & $L ("Windows Installer occupe (code 1618) : nouvel essai dans un instant...")
+                    [void](Wait-OptiMsiFree 90000)
+                    $launchedAt = Get-Date
+                    $run = Start-OptiUninstaller $exe $argStr $ws $limit (-not $silent)
+                }
+                if($run.timedOut){
+                    $exitOk = $false
+                    & $L ("Desinstalleur interrompu (delai de $([int]($limit/60000)) min depasse)")
+                } elseif($run.started){
+                    $code = $run.code
+                    if(@(0,1605,1614,3010,1641) -notcontains $code){ $exitOk = $false }
+                    & $L ("Desinstalleur officiel termine (code $code)")
+                    if(Test-OptiAppStillInstalled $app){
+                        & $L ("Attente de la fin de la desinstallation...")
+                        $wait = if($silent){ 45000 } else { 120000 }
+                        [void](Wait-OptiUninstallEnd $app $launchedAt $wait $liveLog (-not $silent))
+                    }
+                }
+            }
+        }catch{ $exitOk = $false; & $L ("Desinstalleur indisponible : $($_.Exception.Message)") }
+    } else {
+        & $L ("Aucun desinstalleur declare dans le registre")
+    }
+
+    # Suppression forcee : la recherche et la suppression des traces sont faites ensuite,
+    # une seule fois, par Invoke-AppForceUninstall.
+    if($isForce){ return @{success=$exitOk;log=@($log)} }
+
+    Clear-AppsCache
+    Start-Sleep -Milliseconds 400
+    if(Test-OptiAppStillInstalled $app){
+        & $L ("ATTENTION : $name figure toujours dans Programmes et fonctionnalites")
+        if(-not $silent){ & $L ("Le desinstalleur demande peut-etre une action a l'ecran, ou un redemarrage") }
+        # Logiciel toujours installe : on ne propose PAS de "supprimer les residus"
+        # (ce serait effacer le dossier d'un logiciel encore en place).
+        $none = @{dirs=@();keys=@();runs=@();count=0;totalSize=(Format-Size 0)}
+        return @{success=$false;log=@($log);leftovers=$none;message="$name : desinstallation incomplete";stillInstalled=$true;pendingLeftovers=$false}
+    }
+    $global:OptiInstLocsAt = $null
+    $lo = Get-AppLeftovers $app
+    @{success=$true;log=@($log);leftovers=$lo;message="$name desinstalle";pendingLeftovers=($lo.count -gt 0)}
+}
+
+function Get-OptiAppTraces($app,[switch]$Light){
+    # Recherche des traces d'un logiciel : dossiers, cles de registre, entrees de
+    # demarrage et, hors mode -Light, services, taches planifiees et raccourcis.
+    # Regle de securite : on ne retient que ce qui porte le NOM COMPLET du logiciel ou
+    # se trouve dans un dossier qui lui appartient vraiment (Get-OptiAppOwnDir). Avant,
+    # le premier mot du nom suffisait ("Microsoft Teams" emportait tous les raccourcis
+    # "Microsoft ..."), ainsi que la cle de registre de l'editeur entier.
+    $name = (([string]$app.name) -replace '\s*\(Store\)$','').Trim()
+    $pub  = (([string]$app.publisher) -replace '[\\/:*?"<>|]','').Trim()
+    $pubDir = $pub.TrimEnd('.',' ')
+    $safe = ($name -replace '[\\/:*?"<>|]','').Trim()
+    $own  = Get-OptiAppOwnDir $app
+    $generic = @('microsoft','windows','common files','packages','programs','temp','google','intel','amd','nvidia','system','data','update','setup') -contains $safe.ToLower()
+    $byName = ($safe.Length -ge 4 -and -not $generic)
+    $dirs=[System.Collections.ArrayList]::new(); $keys=[System.Collections.ArrayList]::new()
+    $runs=[System.Collections.ArrayList]::new(); $svcs=[System.Collections.ArrayList]::new()
+    $tasks=[System.Collections.ArrayList]::new(); $lnks=[System.Collections.ArrayList]::new()
+    $seenD=@{}
+
+    function _addDir($pp){
+        $pp = Get-OptiNormPath $pp; if(-not $pp){ return }
+        $kl=$pp.ToLower(); if($seenD[$kl]){ return }
+        $seenD[$kl]=$true
+        if(-not (Test-Path -LiteralPath $pp -EA SilentlyContinue)){ return }
+        if(-not (Test-SafeToDelete $pp) -or (Test-UnderSelfDir $pp)){ return }
+        if($env:SystemRoot -and (Test-OptiPathUnder $pp $env:SystemRoot)){ return }
+        if(Test-OptiDirSharedWithOtherApp $pp $app){ return }
+        $sz=0; try{ $sz=Get-FolderSize $pp }catch{}
+        [void]$dirs.Add(@{path=$pp;size=$sz;sizeStr=(Format-Size $sz)})
+    }
+    if($own){ _addDir $own }
+    if($byName){
+        foreach($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs", $env:LOCALAPPDATA, $env:APPDATA, $env:ProgramData)){
+            if(-not $root){ continue }
+            try{ _addDir (Join-Path $root $safe) }catch{}
+            if($pubDir){ try{ _addDir (Join-Path $root (Join-Path $pubDir $safe)) }catch{} }
+        }
+    }
+    # Cle de desinstallation + cles Software au nom du logiciel (jamais la cle de l'editeur entier)
+    if($app.regKey -and (Test-OptiSafeAppRegKey $app.regKey) -and (Test-Path -LiteralPath ([string]$app.regKey) -EA SilentlyContinue)){ [void]$keys.Add([string]$app.regKey) }
+    if($byName){
+        foreach($hive in @('HKCU:\SOFTWARE','HKLM:\SOFTWARE','HKLM:\SOFTWARE\WOW6432Node')){
+            foreach($sub in @($safe, ($(if($pub){"$pub\$safe"}else{$null})))){
+                if(-not $sub){ continue }
+                $rk = "$hive\$sub"
+                try{ if((Test-OptiSafeAppRegKey $rk) -and (Test-Path -LiteralPath $rk -EA SilentlyContinue)){ [void]$keys.Add($rk) } }catch{}
+            }
+        }
+    }
+    # Entrees de demarrage (Run) qui pointent vers le dossier du logiciel ou portent son nom complet
     foreach($rk in @('HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run')){
         if(-not(Test-Path $rk -EA SilentlyContinue)){ continue }
         try{
-            $pr = Get-ItemProperty $rk -EA SilentlyContinue
-            if(-not $pr){ continue }
+            $pr=Get-ItemProperty $rk -EA SilentlyContinue; if(-not $pr){ continue }
             $pr.PSObject.Properties | Where-Object { $_.MemberType -eq 'NoteProperty' -and $_.Name -notmatch '^PS' } | ForEach-Object {
-                $v = [string]$_.Value
-                $hit = $false
-                if($loc -and $v -like "*$loc*"){ $hit = $true }
-                elseif($short.Length -ge 4 -and $v -match [regex]::Escape($short)){ $hit = $true }
-                if($hit){ [void]$runs.Add(@{key=$rk;name=$_.Name;value=$v}) }
+                $v=([string]$_.Value).ToLower()
+                if(($own -and $v.Contains($own.ToLower() + '\')) -or ($byName -and $v.Contains($safe.ToLower()))){
+                    [void]$runs.Add(@{key=$rk;name=$_.Name;value=[string]$_.Value})
+                }
             }
         }catch{}
     }
-
+    if(-not $Light){
+        # Services et taches planifiees (hors Microsoft) dont l'executable est dans le dossier du logiciel
+        if($own){
+            try{
+                foreach($sv in (Get-CimInstance Win32_Service -EA SilentlyContinue)){
+                    $sp=([string]$sv.PathName).Trim()
+                    if($sp -match '^"([^"]+)"'){ $sp = $matches[1] }
+                    if($sp -and (Test-OptiPathUnder $sp $own)){ [void]$svcs.Add([string]$sv.Name) }
+                }
+            }catch{}
+            try{
+                foreach($t in (Get-ScheduledTask -EA SilentlyContinue | Where-Object { $_.TaskPath -notmatch '^\\Microsoft\\' })){
+                    foreach($a in $t.Actions){
+                        $ex = Get-OptiNormPath $a.Execute
+                        if($ex -and (Test-OptiPathUnder $ex $own)){ [void]$tasks.Add(@{name=$t.TaskName;path=$t.TaskPath}); break }
+                    }
+                }
+            }catch{}
+        }
+        # Raccourcis Bureau + Menu Demarrer : nom complet du logiciel, ou cible dans son dossier
+        $wsh = $null
+        if($own){ try{ $wsh = New-Object -ComObject WScript.Shell }catch{} }
+        foreach($sd in @("$env:USERPROFILE\Desktop","$env:PUBLIC\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs","$env:ProgramData\Microsoft\Windows\Start Menu\Programs")){
+            if(-not(Test-Path $sd)){ continue }
+            try{
+                foreach($f in @(Get-ChildItem $sd -Recurse -Filter '*.lnk' -EA SilentlyContinue)){
+                    $hit = ($byName -and $f.BaseName.ToLower().Contains($safe.ToLower()))
+                    if(-not $hit -and $wsh){
+                        try{ $tp = [string]$wsh.CreateShortcut($f.FullName).TargetPath; if($tp -and (Test-OptiPathUnder $tp $own)){ $hit = $true } }catch{}
+                    }
+                    if($hit){ [void]$lnks.Add($f.FullName) }
+                }
+            }catch{}
+        }
+    }
+    $keysU=@($keys|Select-Object -Unique)
     $tot = ($dirs | Measure-Object -Property size -Sum).Sum
-    @{dirs=@($dirs);keys=@($keys|Select-Object -Unique);runs=@($runs);count=($dirs.Count+$keys.Count+$runs.Count);totalSize=(Format-Size ([long]$tot))}
+    @{dirs=@($dirs);keys=$keysU;runs=@($runs);services=@($svcs);tasks=@($tasks);shortcuts=@($lnks);ownDir=$own;
+      totalSize=(Format-Size ([long]$tot));
+      count=($dirs.Count+$keysU.Count+$runs.Count+$svcs.Count+$tasks.Count+$lnks.Count)}
+}
+
+function Get-AppLeftovers($app){
+    # Residus affiches apres une desinstallation normale : dossiers, cles et entrees de demarrage.
+    $t = Get-OptiAppTraces $app -Light
+    @{dirs=@($t.dirs);keys=@($t.keys);runs=@($t.runs);count=(@($t.dirs).Count+@($t.keys).Count+@($t.runs).Count);totalSize=$t.totalSize}
+}
+
+function Remove-OptiAppRegKey($k){
+    # Supprime une cle de registre d'un logiciel, puis la cle de son editeur si elle est devenue vide.
+    if(-not (Test-OptiSafeAppRegKey $k)){ return $false }
+    if(-not (Test-Path -LiteralPath $k -EA SilentlyContinue)){ return $false }
+    try{ Remove-Item -LiteralPath $k -Recurse -Force -EA Stop }catch{ return $false }
+    try{
+        $parent = Split-Path -Path ([string]$k) -Parent
+        if($parent -and ($parent -match '(?i)\\SOFTWARE\\(WOW6432Node\\)?[^\\]+$') -and ($parent -notmatch '(?i)\\SOFTWARE\\WOW6432Node$') -and (Test-OptiSafeAppRegKey $parent)){
+            $pk = Get-Item -LiteralPath $parent -EA SilentlyContinue
+            if($pk -and $pk.SubKeyCount -eq 0 -and $pk.ValueCount -eq 0){ Remove-Item -LiteralPath $parent -Force -EA SilentlyContinue }
+        }
+    }catch{}
+    $true
+}
+
+function Get-AppForceLogFile { "$env:TEMP\optipc_appforce_log.txt" }
+
+function Invoke-AppForceUninstall($app){
+    # Journal live : chaque ligne est relue par l'interface pendant l'operation.
+    $lf = Get-AppForceLogFile
+    try{[IO.File]::WriteAllText($lf,"",[Text.Encoding]::UTF8)}catch{}
+    $WL={param($m)try{[IO.File]::AppendAllText($lf,(Get-Date -F 'HH:mm:ss')+" $m`n",[Text.Encoding]::UTF8)}catch{}}
+    $name=(([string]$app.name) -replace '\s*\(Store\)$','').Trim()
+    if((Get-OptiAppKind $name ([string]$app.publisher) ([string]$app.id)) -eq 'essential'){
+        & $WL "BLOQUE : $name est indispensable au fonctionnement du PC"
+        return @{success=$false;stillInstalled=$true;message="$name est necessaire au PC : OptiPC ne le supprime pas"}
+    }
+    $removed=0
+
+    & $WL "Analyse de $name..."
+    if($app.installLocation){ & $WL "Dossier d'installation : $($app.installLocation)" }
+
+    # 1) Desinstalleur officiel (silencieux si connu) ou paquet Store
+    if([string]$app.type -eq 'uwp'){
+        & $WL "Suppression du paquet Microsoft Store..."
+        $rr=$null; try{ $rr=Remove-OptiStoreApp ([string]$app.id) }catch{ $rr=@{ok=$false;msg=$_.Exception.Message} }
+        if($rr.ok){ & $WL "Paquet Store supprime" } else { & $WL "Store : $($rr.msg)" }
+    } else {
+        & $WL "Lancement du desinstalleur officiel..."
+        try{ [void](Invoke-AppUninstallV2 $app 'force' $WL) }
+        catch{ & $WL "Desinstalleur : $($_.Exception.Message)" }
+    }
+
+    # 2) Recherche approfondie des traces restantes
+    & $WL "Recherche des traces restantes (dossiers, registre, services, taches, raccourcis)..."
+    $global:OptiInstLocsAt = $null
+    $tr = Get-OptiAppTraces $app
+    & $WL "$($tr.count) trace(s) trouvee(s) : $($tr.dirs.Count) dossier(s), $($tr.keys.Count) cle(s), $($tr.services.Count) service(s), $($tr.tasks.Count) tache(s), $($tr.shortcuts.Count) raccourci(s)"
+
+    foreach($sv in $tr.services){
+        try{ [void](Invoke-OptiCmd 'sc.exe' "stop `"$sv`"" 15000); [void](Invoke-OptiCmd 'sc.exe' "delete `"$sv`"" 15000); & $WL "Service supprime : $sv"; $removed++ }catch{}
+    }
+    foreach($t in $tr.tasks){
+        try{ Unregister-ScheduledTask -TaskName $t.name -TaskPath $t.path -Confirm:$false -EA SilentlyContinue; & $WL "Tache planifiee supprimee : $($t.name)"; $removed++ }catch{}
+    }
+    foreach($d in $tr.dirs){
+        $ok=$false; try{ $ok=Remove-PathHard ([string]$d.path) }catch{}
+        if($ok){ & $WL "Dossier supprime : $($d.path) ($($d.sizeStr))"; $removed++ }
+        else   { & $WL "Dossier verrouille (au redemarrage) : $($d.path)" }
+    }
+    foreach($k in $tr.keys){
+        $kd = ((([string]$k) -replace '^Microsoft\.PowerShell\.Core\\Registry::','') -replace '^HKLM:\\','HKLM\') -replace '^HKCU:\\','HKCU\'
+        if(Remove-OptiAppRegKey $k){ & $WL "Cle de registre supprimee : $kd"; $removed++ }
+        elseif(Test-Path -LiteralPath $k -EA SilentlyContinue){ & $WL "Cle de registre non supprimee : $kd" }
+    }
+    foreach($r in $tr.runs){
+        try{ Remove-ItemProperty -Path ([string]$r.key) -Name ([string]$r.name) -Force -EA SilentlyContinue; & $WL "Entree de demarrage supprimee : $($r.name)"; $removed++ }catch{}
+    }
+    foreach($ln in $tr.shortcuts){
+        try{ Remove-Item -LiteralPath $ln -Force -EA SilentlyContinue; & $WL "Raccourci supprime : $([IO.Path]::GetFileName($ln))"; $removed++ }catch{}
+    }
+
+    Clear-AppsCache
+    $still = Test-OptiAppStillInstalled $app
+    if($still){ & $WL "ATTENTION : le logiciel figure encore dans la liste (redemarrage peut-etre requis)" }
+    $msg = if($still){ "$name : traces supprimees, mais l'entree subsiste (redemarrez)" } else { "$name entierement supprime ($removed element(s) nettoye(s))" }
+    & $WL "TERMINE - $msg"
+    @{success=(-not $still);removed=$removed;message=$msg;stillInstalled=$still}
+}
+function Invoke-RemoveLeftovers($app){
+    # Jamais sur un logiciel encore installe : ce bouton ne nettoie que ce qui reste APRES.
+    if(Test-OptiAppStillInstalled $app){
+        return @{success=$false;removed=0;log=@("Le logiciel est encore installe : desinstallez-le d'abord");message="Logiciel encore installe : aucun residu supprime"}
+    }
+    $lo = Get-AppLeftovers $app
+    $log = New-Object System.Collections.ArrayList
+    $n = 0
+    foreach($d in $lo.dirs){ if(Remove-PathHard ([string]$d.path)){ $n++; [void]$log.Add("Supprime : $($d.path)") } }
+    foreach($k in $lo.keys){ if(Remove-OptiAppRegKey $k){ $n++ } }
+    foreach($r in $lo.runs){ try{ Remove-ItemProperty -Path ([string]$r.key) -Name ([string]$r.name) -Force -EA SilentlyContinue; $n++ }catch{} }
+    Clear-AppsCache
+    @{success=$true;removed=$n;log=@($log);message="$n residu(s) supprime(s)"}
 }
 
 function Get-OptiInstallerKind($exe){
@@ -3370,378 +3855,10 @@ function Test-OptiAppStillInstalled($app){
     }
     $false
 }
-function Wait-OptiUninstallEnd($app, [datetime]$since, [int]$maxMs, $liveLog){
-    # POURQUOI : beaucoup de desinstalleurs (Zoom, Teams, Discord...) lancent
-    # une copie d'eux-memes puis quittent tout de suite avec le code 0. La
-    # vraie desinstallation (et sa fenetre de confirmation) continue apres.
-    # OptiPC verifiait le registre 0,4 s plus tard et annoncait un echec alors
-    # que le client venait d'accepter a l'ecran. On attend donc que l'entree
-    # disparaisse, tant qu'un processus de desinstallation lance depuis le
-    # debut de l'operation tourne encore.
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $idle = [Diagnostics.Stopwatch]::StartNew()
-    $nextBeat = 15
-    $selfPid = $PID
-    while($sw.ElapsedMilliseconds -lt $maxMs){
-        if(-not (Test-OptiAppStillInstalled $app)){ return $true }
-        $busy = $false
-        try{
-            foreach($pr in (Get-CimInstance Win32_Process -EA SilentlyContinue)){
-                if($pr.ProcessId -eq $selfPid){ continue }
-                $st = $null; try{ $st = $pr.CreationDate }catch{}
-                if(-not $st -or $st -lt $since.AddSeconds(-2)){ continue }
-                $n = ([string]$pr.Name).ToLower()
-                $ep = ([string]$pr.ExecutablePath).ToLower()
-                if($n -match 'unins|uninst|setup|install|au_\.exe|msiexec|update' -or $ep -match '\\temp\\|\\uninstall'){
-                    $busy = $true; break
-                }
-            }
-        }catch{}
-        if($busy){ $idle.Restart() }
-        elseif($idle.ElapsedMilliseconds -gt 12000){ break }
-        $sec = [int]($sw.ElapsedMilliseconds/1000)
-        if($liveLog -and $sec -ge $nextBeat){
-            & $liveLog "Desinstallation en cours... ($sec s) - repondez a la fenetre du logiciel si elle s'affiche"
-            $nextBeat += 15
-        }
-        Start-Sleep -Milliseconds 1500
-    }
-    -not (Test-OptiAppStillInstalled $app)
-}
 
-function Invoke-AppUninstallV2($app,$mode,$liveLog){
-    $log = New-Object System.Collections.ArrayList
-    # Chaque ligne ajoutee au journal part aussi en direct vers l'interface
-    # (suppression forcee), au lieu d'arriver seulement a la fin.
-    $L = { param($m) [void]$log.Add($m); if($liveLog){ try{ & $liveLog $m }catch{} } }
-    $name = ([string]$app.name) -replace '\s*\(Store\)$',''
-    if((Get-OptiAppKind $name ([string]$app.publisher) ([string]$app.id)) -eq 'essential'){
-        return @{success=$false;log=@("Element indispensable au fonctionnement du PC : desinstallation bloquee par OptiPC");message="$name est necessaire au PC : OptiPC ne le supprime pas"}
-    }
-    $loc  = [string]$app.installLocation
-    $isForce = ($mode -eq 'force')
 
-    if([string]$app.type -eq 'uwp'){
-        $rr = $null
-        try{ $rr = Remove-OptiStoreApp ([string]$app.id) }catch{ $rr = @{ok=$false;msg=$_.Exception.Message} }
-        Clear-AppsCache
-        if($rr.ok){
-            & $L ("Application Microsoft Store desinstallee")
-            return @{success=$true;log=@($log);message="$name desinstalle"}
-        }
-        return @{success=$false;log=@("Echec : $($rr.msg)");message="Impossible de desinstaller $name"}
-    }
 
-    if($isForce){
-        $killed = 0
-        try{
-            foreach($p in (Get-Process -EA SilentlyContinue)){
-                try{
-                    $pp = $null
-                    try{ $pp = [string]$p.Path }catch{}
-                    $match = $false
-                    if($loc -and $pp -and $pp.ToLower().StartsWith($loc.ToLower())){ $match = $true }
-                    if($match){ cmd /c "taskkill /F /T /PID $($p.Id) 2>nul" | Out-Null; $killed++; & $L "Processus arrete : $($p.ProcessName)" }
-                }catch{}
-            }
-        }catch{}
-        if($killed -gt 0){ & $L ("$killed processus arrete(s)") }
 
-        $svcN = 0
-        try{
-            foreach($s in (Get-WmiObject Win32_Service -EA SilentlyContinue)){
-                $sp = [string]$s.PathName
-                if($loc -and $sp -and ($sp -replace '"','').ToLower().StartsWith($loc.ToLower())){
-                    try{ Stop-Service $s.Name -Force -EA SilentlyContinue }catch{}
-                    try{ sc.exe delete $s.Name 2>&1 | Out-Null; $svcN++; & $L "Service supprime : $($s.Name)" }catch{}
-                }
-            }
-        }catch{}
-        if($svcN -gt 0){ & $L ("$svcN service(s) supprime(s)") }
-
-        $tskN = 0
-        try{
-            foreach($t in (Get-ScheduledTask -EA SilentlyContinue | Where-Object { $_.TaskPath -notmatch '^\\Microsoft\\' })){
-                $hit = $false
-                foreach($a in $t.Actions){
-                    $ex = [string]$a.Execute
-                    if($loc -and $ex -and ($ex -replace '"','').ToLower().StartsWith($loc.ToLower())){ $hit = $true }
-                }
-                if($hit){ try{ Unregister-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -Confirm:$false -EA SilentlyContinue; $tskN++ }catch{} }
-            }
-        }catch{}
-        if($tskN -gt 0){ & $L ("$tskN tache(s) planifiee(s) supprimee(s)") }
-    }
-
-    $uns = [string]$app.quietUninstall
-    $silent = [bool]$uns
-    if(-not $uns){ $uns = [string]$app.uninstallString }
-    $exitOk = $true
-    if($uns){
-        try{
-            $uns = [Environment]::ExpandEnvironmentVariables($uns)
-            $exe = $null; $argStr = ''
-            if($uns -match '(?i)msiexec'){
-                $g = ''
-                if($uns -match '(\{[0-9A-Fa-f-]{36}\})'){ $g = $matches[1] }
-                $exe = 'msiexec.exe'
-                $argStr = if($g){ "/x $g /qn /norestart" } else { ($uns -replace '(?i).*msiexec(\.exe)?\s*','') + ' /qn /norestart' }
-                $silent = $true
-            } else {
-                if($uns -match '^\s*"([^"]+)"\s*(.*)$'){ $exe = $matches[1]; $argStr = $matches[2] }
-                elseif($uns -match '^\s*(.+?\.exe)(\s+(.*))?$'){ $exe = $matches[1]; $argStr = [string]$matches[3] }
-                else { $exe = $uns; $argStr = '' }
-                if($exe -and -not (Test-Path -LiteralPath $exe)){
-                    & $L ("Desinstalleur introuvable sur le disque : $exe")
-                    $exe = $null; $exitOk = $false
-                }
-                if($exe -and -not $silent){
-                    # Mode silencieux uniquement si le type d'installeur est reconnu.
-                    # Avant : fenetre cachee + arguments au hasard => assistant invisible
-                    # qui attendait un clic pendant 2 min (gel en selection multiple).
-                    switch(Get-OptiInstallerKind $exe){
-                        'inno' { $argStr = ($argStr + ' /VERYSILENT /SUPPRESSMSGBOXES /NORESTART').Trim(); $silent = $true }
-                        'nsis' {
-                            if($argStr -notmatch '(^|\s)/S(\s|$)'){ $argStr = ($argStr + ' /S').Trim() }
-                            if($argStr -notmatch '_\?='){ $argStr = "$argStr _?=" + (Split-Path $exe -Parent) }
-                            $silent = $true
-                        }
-                    }
-                }
-            }
-            if($exe){
-                $ws    = if($silent){ 'Hidden' } else { 'Normal' }
-                $limit = if($silent){ 180000 } else { 600000 }
-                if(-not $silent){ & $L ("Desinstalleur interactif : suivez les instructions a l'ecran") }
-                else { & $L ("Desinstallation silencieuse en cours...") }
-                $launchedAt = Get-Date
-                $proc = if($argStr){ Start-Process $exe -ArgumentList $argStr -PassThru -WindowStyle $ws -EA Stop }
-                        else       { Start-Process $exe -PassThru -WindowStyle $ws -EA Stop }
-                if($proc){
-                    if(-not $proc.WaitForExit($limit)){
-                        try{ $proc.Kill() }catch{}
-                        $exitOk = $false
-                        & $L ("Desinstalleur interrompu (delai de $([int]($limit/60000)) min depasse)")
-                    } else {
-                        $code = $proc.ExitCode
-                        if(@(0,1605,1614,3010,1641) -notcontains $code){ $exitOk = $false }
-                        & $L ("Desinstalleur officiel termine (code $code)")
-                        if(Test-OptiAppStillInstalled $app){
-                            & $L ("Attente de la fin de la desinstallation...")
-                            $wait = if($silent){ 60000 } else { 300000 }
-                            [void](Wait-OptiUninstallEnd $app $launchedAt $wait $liveLog)
-                        }
-                    }
-                }
-            }
-        }catch{ $exitOk = $false; & $L ("Desinstalleur indisponible : $($_.Exception.Message)") }
-    } else {
-        & $L ("Aucun desinstalleur declare dans le registre")
-    }
-
-    if(-not $isForce){
-        Clear-AppsCache
-        $lo = Get-AppLeftovers $app
-        Start-Sleep -Milliseconds 400
-        $stillThere = Test-OptiAppStillInstalled $app
-        if($stillThere){
-            & $L ("ATTENTION : $name figure toujours dans Programmes et fonctionnalites")
-            if(-not $silent){ & $L ("Le desinstalleur demande peut-etre une action a l'ecran, ou un redemarrage") }
-            return @{success=$false;log=@($log);leftovers=$lo;message="$name : desinstallation incomplete";stillInstalled=$true;pendingLeftovers=($lo.count -gt 0)}
-        }
-        return @{success=$true;log=@($log);leftovers=$lo;message="$name desinstalle";pendingLeftovers=($lo.count -gt 0)}
-    }
-
-    $lo = Get-AppLeftovers $app
-    $dirOk = 0
-    foreach($d in $lo.dirs){
-        if(Remove-PathHard ([string]$d.path)){ $dirOk++; & $L ("Dossier supprime : $($d.path) ($($d.sizeStr))") }
-        else { & $L ("Dossier verrouille (supprime au redemarrage) : $($d.path)") }
-    }
-    $keyOk = 0
-    foreach($k in $lo.keys){
-        try{ Remove-Item -LiteralPath $k -Recurse -Force -EA SilentlyContinue; $keyOk++ }catch{}
-    }
-    if($keyOk -gt 0){ & $L ("$keyOk cle(s) de registre supprimee(s)") }
-    foreach($r in $lo.runs){
-        try{ Remove-ItemProperty -Path ([string]$r.key) -Name ([string]$r.name) -Force -EA SilentlyContinue; & $L ("Entree de demarrage supprimee : $($r.name)") }catch{}
-    }
-    $lnk = 0
-    foreach($sd in @("$env:USERPROFILE\Desktop","$env:PUBLIC\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs","$env:ProgramData\Microsoft\Windows\Start Menu\Programs")){
-        if(-not(Test-Path $sd)){ continue }
-        try{
-            Get-ChildItem $sd -Recurse -Filter '*.lnk' -EA SilentlyContinue | Where-Object { $_.BaseName -match [regex]::Escape(($name -split '\s+')[0]) } | ForEach-Object {
-                Remove-Item $_.FullName -Force -EA SilentlyContinue; $lnk++
-            }
-        }catch{}
-    }
-    if($lnk -gt 0){ & $L ("$lnk raccourci(s) supprime(s)") }
-
-    Clear-AppsCache
-    @{success=$true;log=@($log);message="$name supprime ($dirOk dossier(s), $keyOk cle(s))";removed=$dirOk}
-}
-
-function Get-OptiAppTraces($app){
-    # Recherche approfondie facon Geek Uninstaller : dossiers, cles de
-    # registre, entrees de demarrage, services, taches planifiees et
-    # raccourcis lies au logiciel. Tout est filtre par Test-SafeToDelete.
-    $name = (([string]$app.name) -replace '\s*\(Store\)$','').Trim()
-    $pub  = ([string]$app.publisher).Trim()
-    $loc  = ([string]$app.installLocation).Trim().Trim('"').TrimEnd('\')
-    $safe = ($name -replace '[\\/:*?"<>|]','').Trim()
-    $short= ($safe -split '\s+')[0]
-    $dirs=[System.Collections.ArrayList]::new(); $keys=[System.Collections.ArrayList]::new()
-    $runs=[System.Collections.ArrayList]::new(); $svcs=[System.Collections.ArrayList]::new()
-    $tasks=[System.Collections.ArrayList]::new(); $lnks=[System.Collections.ArrayList]::new()
-    $seenD=@{}
-
-    function _addDir($pp){
-        if(-not $pp){ return }
-        $pp=([string]$pp).Trim().Trim('"').TrimEnd('\'); if(-not $pp){ return }
-        $kl=$pp.ToLower(); if($seenD[$kl]){ return }
-        if((Test-Path -LiteralPath $pp -EA SilentlyContinue) -and (Test-SafeToDelete $pp) -and -not (Test-UnderSelfDir $pp)){
-            $seenD[$kl]=$true
-            $sz=0; try{ $sz=Get-FolderSize $pp }catch{}
-            [void]$dirs.Add(@{path=$pp;size=$sz;sizeStr=(Format-Size $sz)})
-        }
-    }
-    _addDir $loc
-    foreach($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs", $env:LOCALAPPDATA, $env:APPDATA, "$env:ProgramData")){
-        if(-not $root){ continue }
-        _addDir (Join-Path $root $safe)
-        if($pub){ _addDir (Join-Path $root (Join-Path $pub $safe)) }
-    }
-    # Cle de desinstallation + cles Software au nom de l'editeur / du logiciel
-    if($app.regKey){ [void]$keys.Add([string]$app.regKey) }
-    if($safe){
-        foreach($hive in @('HKCU:\SOFTWARE','HKLM:\SOFTWARE','HKLM:\SOFTWARE\WOW6432Node')){
-            foreach($sub in @($safe, ($(if($pub){"$pub\$safe"}else{$null})), $pub)){
-                if(-not $sub){ continue }
-                $rk=Join-Path $hive $sub
-                try{ if(Test-Path $rk -EA SilentlyContinue){ [void]$keys.Add($rk) } }catch{}
-            }
-        }
-    }
-    # Entrees de demarrage (Run)
-    foreach($rk in @('HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run')){
-        if(-not(Test-Path $rk -EA SilentlyContinue)){ continue }
-        try{
-            $pr=Get-ItemProperty $rk -EA SilentlyContinue; if(-not $pr){ continue }
-            $pr.PSObject.Properties | Where-Object { $_.MemberType -eq 'NoteProperty' -and $_.Name -notmatch '^PS' } | ForEach-Object {
-                $v=[string]$_.Value
-                if(($loc -and $v.ToLower().Contains($loc.ToLower())) -or ($short.Length -ge 4 -and $v -match [regex]::Escape($short))){
-                    [void]$runs.Add(@{key=$rk;name=$_.Name})
-                }
-            }
-        }catch{}
-    }
-    # Services dont l'executable est dans le dossier du logiciel
-    if($loc){
-        try{
-            foreach($sv in (Get-CimInstance Win32_Service -EA SilentlyContinue)){
-                $sp=(([string]$sv.PathName) -replace '"','').ToLower()
-                if($sp -and $sp.StartsWith($loc.ToLower())){ [void]$svcs.Add([string]$sv.Name) }
-            }
-        }catch{}
-    }
-    # Taches planifiees (hors Microsoft) pointant vers le dossier
-    if($loc){
-        try{
-            foreach($t in (Get-ScheduledTask -EA SilentlyContinue | Where-Object { $_.TaskPath -notmatch '^\\Microsoft\\' })){
-                foreach($a in $t.Actions){
-                    $ex=(([string]$a.Execute) -replace '"','').ToLower()
-                    if($ex -and $ex.StartsWith($loc.ToLower())){ [void]$tasks.Add(@{name=$t.TaskName;path=$t.TaskPath}); break }
-                }
-            }
-        }catch{}
-    }
-    # Raccourcis Bureau + Menu Demarrer
-    if($short.Length -ge 3){
-        foreach($sd in @("$env:USERPROFILE\Desktop","$env:PUBLIC\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs","$env:ProgramData\Microsoft\Windows\Start Menu\Programs")){
-            if(-not(Test-Path $sd)){ continue }
-            try{
-                Get-ChildItem $sd -Recurse -Filter '*.lnk' -EA SilentlyContinue | Where-Object { $_.BaseName -match [regex]::Escape($short) } | ForEach-Object { [void]$lnks.Add($_.FullName) }
-            }catch{}
-        }
-    }
-    $keysU=@($keys|Select-Object -Unique)
-    @{dirs=@($dirs);keys=$keysU;runs=@($runs);services=@($svcs);tasks=@($tasks);shortcuts=@($lnks);
-      count=($dirs.Count+$keysU.Count+$runs.Count+$svcs.Count+$tasks.Count+$lnks.Count)}
-}
-
-function Get-AppForceLogFile { "$env:TEMP\optipc_appforce_log.txt" }
-
-function Invoke-AppForceUninstall($app){
-    # Journal live : chaque ligne est relue par l'interface pendant l'operation.
-    $lf = Get-AppForceLogFile
-    try{[IO.File]::WriteAllText($lf,"",[Text.Encoding]::UTF8)}catch{}
-    $WL={param($m)try{[IO.File]::AppendAllText($lf,(Get-Date -F 'HH:mm:ss')+" $m`n",[Text.Encoding]::UTF8)}catch{}}
-    $name=(([string]$app.name) -replace '\s*\(Store\)$','').Trim()
-    if((Get-OptiAppKind $name ([string]$app.publisher) ([string]$app.id)) -eq 'essential'){
-        & $WL "BLOQUE : $name est indispensable au fonctionnement du PC"
-        return @{success=$false;stillInstalled=$true;message="$name est necessaire au PC : OptiPC ne le supprime pas"}
-    }
-    $removed=0
-
-    & $WL "Analyse de $name..."
-    if($app.installLocation){ & $WL "Dossier d'installation : $($app.installLocation)" }
-
-    # 1) Desinstalleur officiel (silencieux si connu) ou paquet Store
-    if([string]$app.type -eq 'uwp'){
-        & $WL "Suppression du paquet Microsoft Store..."
-        $rr=$null; try{ $rr=Remove-OptiStoreApp ([string]$app.id) }catch{ $rr=@{ok=$false;msg=$_.Exception.Message} }
-        if($rr.ok){ & $WL "Paquet Store supprime" } else { & $WL "Store : $($rr.msg)" }
-    } else {
-        & $WL "Lancement du desinstalleur officiel..."
-        try{ [void](Invoke-AppUninstallV2 $app 'force' $WL) }
-        catch{ & $WL "Desinstalleur : $($_.Exception.Message)" }
-    }
-
-    # 2) Recherche approfondie des traces restantes
-    & $WL "Recherche des traces restantes (dossiers, registre, services, taches, raccourcis)..."
-    $tr = Get-OptiAppTraces $app
-    & $WL "$($tr.count) trace(s) trouvee(s) : $($tr.dirs.Count) dossier(s), $($tr.keys.Count) cle(s), $($tr.services.Count) service(s), $($tr.tasks.Count) tache(s), $($tr.shortcuts.Count) raccourci(s)"
-
-    foreach($sv in $tr.services){
-        try{ sc.exe stop "$sv" 2>&1 | Out-Null; sc.exe delete "$sv" 2>&1 | Out-Null; & $WL "Service supprime : $sv"; $removed++ }catch{}
-    }
-    foreach($t in $tr.tasks){
-        try{ Unregister-ScheduledTask -TaskName $t.name -TaskPath $t.path -Confirm:$false -EA SilentlyContinue; & $WL "Tache planifiee supprimee : $($t.name)"; $removed++ }catch{}
-    }
-    foreach($d in $tr.dirs){
-        $ok=$false; try{ $ok=Remove-PathHard ([string]$d.path) }catch{}
-        if($ok){ & $WL "Dossier supprime : $($d.path) ($($d.sizeStr))"; $removed++ }
-        else   { & $WL "Dossier verrouille (au redemarrage) : $($d.path)" }
-    }
-    foreach($k in $tr.keys){
-        $kd = ([string]$k) -replace '^HKLM:\\','HKLM\' -replace '^HKCU:\\','HKCU\'
-        try{ if(Test-Path -LiteralPath $k -EA SilentlyContinue){ Remove-Item -LiteralPath $k -Recurse -Force -EA Stop; & $WL "Cle de registre supprimee : $kd"; $removed++ } }
-        catch{ & $WL "Cle de registre non supprimee : $kd" }
-    }
-    foreach($r in $tr.runs){
-        try{ Remove-ItemProperty -Path ([string]$r.key) -Name ([string]$r.name) -Force -EA SilentlyContinue; & $WL "Entree de demarrage supprimee : $($r.name)"; $removed++ }catch{}
-    }
-    foreach($ln in $tr.shortcuts){
-        try{ Remove-Item -LiteralPath $ln -Force -EA SilentlyContinue; & $WL "Raccourci supprime : $([IO.Path]::GetFileName($ln))"; $removed++ }catch{}
-    }
-
-    Clear-AppsCache
-    $still = Test-OptiAppStillInstalled $app
-    if($still){ & $WL "ATTENTION : le logiciel figure encore dans la liste (redemarrage peut-etre requis)" }
-    $msg = if($still){ "$name : traces supprimees, mais l'entree subsiste (redemarrez)" } else { "$name entierement supprime ($removed element(s) nettoye(s))" }
-    & $WL "TERMINE - $msg"
-    @{success=(-not $still);removed=$removed;message=$msg;stillInstalled=$still}
-}
-function Invoke-RemoveLeftovers($app){
-    $lo = Get-AppLeftovers $app
-    $log = New-Object System.Collections.ArrayList
-    $n = 0
-    foreach($d in $lo.dirs){ if(Remove-PathHard ([string]$d.path)){ $n++; [void]$log.Add("Supprime : $($d.path)") } }
-    foreach($k in $lo.keys){ try{ Remove-Item -LiteralPath $k -Recurse -Force -EA SilentlyContinue; $n++ }catch{} }
-    foreach($r in $lo.runs){ try{ Remove-ItemProperty -Path ([string]$r.key) -Name ([string]$r.name) -Force -EA SilentlyContinue; $n++ }catch{} }
-    Clear-AppsCache
-    @{success=$true;removed=$n;log=@($log);message="$n residu(s) supprime(s)"}
-}
 
 function Get-QuarDir {
     $d = "$env:LOCALAPPDATA\OptiPC\Quarantine"
