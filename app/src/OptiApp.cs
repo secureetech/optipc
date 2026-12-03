@@ -89,12 +89,17 @@ namespace OptiPC
             {
                 Task.Run(() => RunSilentClean());
             }
-            else if (!(atLogon && !GetSetting("openAtStartup", true)))
+            // 03/12/2026 : au demarrage de Windows (atLogon), OptiPC reste pres de l'horloge
+            // sans ouvrir sa fenetre, sauf si le client a explicitement active openAtStartup.
+            // Lance manuellement (raccourci, menu Demarrer), il ouvre toujours sa fenetre.
+            else if (!(atLogon && !GetSetting("openAtStartup", false)))
             {
                 ShowMain();
             }
 
-            if (atLogon && GetSetting("notifStartup", true))
+            // 03/12/2026 : plus de bulle « OptiPC veille sur votre PC » au demarrage, sauf si
+            // le client l'a explicitement reactivee. Les relances Premium restent independantes.
+            if (atLogon && GetSetting("notifStartup", false))
                 ShowBalloon("OptiPC", "OptiPC veille sur votre PC. Double-cliquez sur son icône pour l'ouvrir.", ToolTipIcon.Info, false);
         }
 
@@ -169,14 +174,22 @@ namespace OptiPC
                 {
                     try
                     {
-                        var r = _engine.RunScript("Invoke-OptiScheduleTick");
-                        var o = r.LastOrDefault(x => x != null);
-                        if (o != null && Prop(o, "ran") == "True")
+                        // 03/12/2026 : garde-fou anti-plantage. Le nettoyage planifie et la mise a
+                        // jour automatique ne se declenchent pas pendant que le client a OptiPC
+                        // ouvert (il est probablement en train de nettoyer/desinstaller) : une
+                        // operation de fond lancee par-dessus pouvait figer ou faire planter le PC.
+                        bool winShown = IsWindowShown();
+                        if (!winShown)
                         {
-                            var cleaned = Prop(o, "cleaned");
-                            _ui.BeginInvoke(new Action(() => ShowBalloon("OptiPC - Nettoyage automatique", "Nettoyage planifié terminé : " + cleaned + " libérés.", ToolTipIcon.Info, false)));
+                            var r = _engine.RunScript("Invoke-OptiScheduleTick");
+                            var o = r.LastOrDefault(x => x != null);
+                            if (o != null && Prop(o, "ran") == "True")
+                            {
+                                var cleaned = Prop(o, "cleaned");
+                                _ui.BeginInvoke(new Action(() => ShowBalloon("OptiPC - Nettoyage automatique", "Nettoyage planifié terminé : " + cleaned + " libérés.", ToolTipIcon.Info, false)));
+                            }
                         }
-                        if (nudgeDue && !IsWindowShown())
+                        if (nudgeDue && !winShown)
                         {
                             // Mise a jour automatique et silencieuse (fichier signe par H2OCONSULTING verifie avant installation),
                             // seulement quand la fenetre n'est pas ouverte pour ne pas interrompre le client.
