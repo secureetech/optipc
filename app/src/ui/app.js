@@ -25,9 +25,9 @@ try{ window.chrome.webview.addEventListener('message',e=>{ const m=e.data||{}; i
 })();
 
 /* ── Prix et identité ──────────────────────────────────────────────── */
-EDITEUR.prixPro='99,80 € par an (ou 13,90 € par mois)';
+EDITEUR.prixPro='49,90 € par an (ou 13,90 € par mois)';
 EDITEUR.dureePro='Abonnement annuel, 1 ordinateur';
-const PRICES={month:'13,90 €',year:'99,80 €'};
+const PRICES={month:'13,90 €',year:'49,90 €'};
 // Limites de la version gratuite (27/10/2026) : le moteur répond {premium:true, quota:'startup'|'uninstall'}
 (function(){ try{ const post=API.post; const MSG={startup:'La version gratuite permet de retirer 2 programmes du démarrage. Passez en Premium pour alléger complètement le démarrage de Windows.',uninstall:'La version gratuite permet 3 désinstallations par mois. Passez en Premium pour désinstaller sans limite.'}; API.post=async function(u,b,t){ const r=await post.call(API,u,b,t); try{ if(r&&r.premium&&!_isPro){ showProGate(MSG[r.quota]||'Cette fonction est incluse dans Premium.'); } }catch(e){} return r; }; }catch(e){} })();
 function ouvrirLien(u){ try{ window.open(u,'_blank'); toast('Ouverture dans votre navigateur…','ok'); }catch(e){} }
