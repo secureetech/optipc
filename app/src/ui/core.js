@@ -1248,24 +1248,6 @@ async function doRegScan(){
 async function doRegClean(){const sel=regSelected();if(!sel.length)return;confirm2('Nettoyer le registre','Supprimer '+sel.length+' entrée(s) invalide(s) ? Une sauvegarde est créée avant.',async()=>{loading(true,'Nettoyage du registre…');try{const r=await API.post('/api/registry/clean',{keys:sel.map(i=>i.key)},180000);if(r.failed>0){toast(r.cleaned+' nettoyée(s), '+r.failed+' impossible(s)','err');}else{showSuccess(r.cleaned+' entrées nettoyées (sauvegarde créée)','Registre optimisé');}if(r.cleaned>0)addLog('Registre : '+r.cleaned+' entrée(s) invalide(s) corrigée(s), sauvegarde créée',{registre:r.cleaned});await doRegScan();}catch(e){toast('Erreur pendant le nettoyage du registre','err');}loading(false);});}
 
 // ── PARAMS ───────────────────────────────────────────────────────────────────
-async function loadScheduleStatus(){
-  try{
-    const d=await API.get('/api/schedule');
-    if(d&&d.enabled&&d.frequency&&d.frequency!=='remove'){
-      // Activer le bon bouton de frequence
-      _schedMode=d.frequency;
-      document.querySelectorAll('.sched-btn').forEach(b=>b.classList.remove('active'));
-      const ab=document.getElementById('sched-'+d.frequency);
-      if(ab)ab.classList.add('active');
-      if(d.time){const ti=document.getElementById('sched-time');if(ti)ti.value=d.time;}
-      // Afficher l'heure si daily/weekly
-      const tr=document.getElementById('sched-time-row');
-      if(tr)tr.style.display=(d.frequency==='daily'||d.frequency==='weekly')?'flex':'none';
-      updateSchedPreview();
-    }
-  }catch(e){}
-  loadCleanLog();
-}
 async function loadCleanLog(){
   try{
     const d=await API.get('/api/cleanlog');
@@ -1410,29 +1392,30 @@ function setSchedMode(val,btn){
   document.querySelectorAll('.sched-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   const tr=document.getElementById('sched-time-row');
-  if(tr)tr.style.display=(val==='daily'||val==='weekly')?'flex':'none';
+  if(tr)tr.style.display=(val==='daily'||val==='weekly'||val==='monthly')?'flex':'none';
   updateSchedPreview();
 }
 function updateSchedPreview(){
   const el=document.getElementById('sched-preview');if(!el)return;
   const t=document.getElementById('sched-time')?.value||'03:00';
   const[hh,mm]=t.split(':');const hf=hh+'h'+mm;
-  const map={remove:'',daily:'→ Tous les jours à '+hf,weekly:'→ Chaque lundi à '+hf,startup:'→ À chaque démarrage du PC'};
+  const map={remove:'',daily:'→ Tous les jours à '+hf,weekly:'→ Chaque lundi à '+hf,monthly:'→ Chaque mois (le 1er) à '+hf,startup:'→ À chaque démarrage du PC'};
   el.textContent=map[_schedMode]||'';
 }
 async function loadScheduleStatus(){
   try{
     const d=await API.get('/api/schedule');
-    if(d&&d.frequency&&d.frequency!=='none'){
+    if(d&&d.frequency&&d.frequency!=='none'&&d.frequency!=='remove'){
       _schedMode=d.frequency;
       const b=document.getElementById('sched-'+d.frequency);
       if(b){document.querySelectorAll('.sched-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');}
       const tr=document.getElementById('sched-time-row');
-      if(tr)tr.style.display=(d.frequency==='daily'||d.frequency==='weekly')?'flex':'none';
+      if(tr)tr.style.display=(d.frequency==='daily'||d.frequency==='weekly'||d.frequency==='monthly')?'flex':'none';
       if(d.time){const ti=document.getElementById('sched-time');if(ti)ti.value=d.time;}
       updateSchedPreview();
     }
   }catch(e){}
+  loadCleanLog();
 }
 async function applySchedule(){
   loading(true,'Sauvegarde...');

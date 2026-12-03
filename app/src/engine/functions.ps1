@@ -1172,18 +1172,24 @@ function Get-CleaningSchedule {
         return @{enabled=$true;frequency=$cfg.frequency;time=$cfg.time}
     } catch { return @{enabled=$false;frequency="remove"} }
 }
-function Invoke-ScheduledClean {
-    try {
-        $r = Invoke-Cleaning @(Get-OptiAutoCleanIds)
-        $logFile = "$env:LOCALAPPDATA\OptiPC\clean.log"
-        $dt = Get-Date -Format "dd/MM/yyyy HH:mm:ss"
-        Add-Content $logFile "[$dt] Nettoyage planifie : $($r.cleaned) liberes" -EA SilentlyContinue
-        return @{cleaned=$r.cleaned;success=$true}
-    } catch {
-        return @{success=$false;error=$_.Exception.Message}
-    }
+function Initialize-OptiSchedule {
+    # 03/12/2026 : le nettoyage automatique mensuel est propose actif par defaut
+    # (fonction Premium : il ne tourne reellement que si une licence est active).
+    # On ne seme la planification qu'UNE SEULE FOIS : si le client la retire ensuite,
+    # elle ne revient pas a chaque demarrage (marqueur schedule_seeded.flag).
+    try{
+        $dir = "$env:LOCALAPPDATA\OptiPC"
+        $marker = "$dir\schedule_seeded.flag"
+        if(Test-Path $marker){ return }
+        if(-not(Test-Path $dir)){ [System.IO.Directory]::CreateDirectory($dir) | Out-Null }
+        $sf = "$dir\schedule.json"
+        if(-not(Test-Path $sf)){
+            $cfg = @{frequency='monthly';time='03:00';lastRun=''} | ConvertTo-Json
+            [IO.File]::WriteAllText($sf, $cfg, [Text.Encoding]::UTF8)
+        }
+        [IO.File]::WriteAllText($marker, (Get-Date -Format 'o'), [Text.Encoding]::UTF8)
+    }catch{}
 }
-
 function Get-CleanLog {
     $logFile = "$env:LOCALAPPDATA\OptiPC\clean.log"
     if(-not(Test-Path $logFile)){ return @{lines=@()} }
@@ -4495,7 +4501,10 @@ function Install-OptiPCUpdate($url, $expectedSha) {
 }
 
 function Get-OptiSettings {
-    $def = @{notifPro=$true;notifClean=$true;notifScan=$true;notifStartup=$true;notifThreat=$true;sounds=$true;openAtStartup=$true}
+    # 03/12/2026 : au demarrage de Windows, OptiPC reste discret pres de l'horloge
+    # (openAtStartup=false) et ne s'annonce plus (notifStartup=false). Les relances
+    # Premium (bilan hebdo, fin d'essai) restent actives via notifPro.
+    $def = @{notifPro=$true;notifClean=$true;notifScan=$true;notifStartup=$false;notifThreat=$true;sounds=$true;openAtStartup=$false}
     $f = Get-SettingsFile
     if(-not(Test-Path $f)){ return $def }
     try{
