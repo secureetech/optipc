@@ -2411,18 +2411,34 @@ function Invoke-ScanPhase([int]$ph){
             }catch{}
             $ed = Join-Path $b.p 'Extensions'
             if(Test-Path $ed){
+                # Extensions connues et legitimes : jamais signalees (sinon on alarme a tort).
+                $extOk = '(?i)(ublock|adblock|adguard|ghostery|privacy badger|disconnect|bitwarden|lastpass|dashlane|1password|proton|nordpass|keeper|google (translate|docs|keep|arts)|grammarly|languagetool|deepl|honey|rakuten|dark reader|pocket|pinterest|evernote|notion|loom|zoom|momentum|duckduckgo|microsoft editor|norton|avast|avg|mcafee|malwarebytes|kaspersky|bitdefender|metamask|react developer|redux|tampermonkey|downloadhelper|todoist|wappalyzer|colorzilla|json)'
                 foreach($e in (Get-ChildItem $ed -Directory -EA SilentlyContinue)){
                     $fi++
                     $mf = Get-ChildItem $e.FullName -Recurse -Filter 'manifest.json' -EA SilentlyContinue | Select-Object -First 1
                     if(-not $mf){ continue }
                     try{
                         $mj = [IO.File]::ReadAllText($mf.FullName) | ConvertFrom-Json
+                        # Nom lisible : on resout les noms localises (__MSG_xxx__) via _locales, repli sur l'ID.
+                        $nm = [string]$mj.name
+                        if($nm -match '^__MSG_(.+?)__$'){
+                            $mkey = $matches[1]; $loc = [string]$mj.default_locale; if(-not $loc){ $loc = 'en' }
+                            $resolved = $null
+                            foreach($lc in @($loc,'en','fr')){
+                                $msgF = Join-Path $mf.Directory.FullName ('_locales\' + $lc + '\messages.json')
+                                if(Test-Path $msgF){ try{ $mm = [IO.File]::ReadAllText($msgF) | ConvertFrom-Json; $resolved = [string]$mm.$mkey.message; if($resolved){ break } }catch{} }
+                            }
+                            $nm = if($resolved){ $resolved } else { $e.Name }
+                        }
+                        if(-not $nm){ $nm = $e.Name }
+                        # Extensions connues : jamais signalees.
+                        if($nm -match $extOk){ continue }
                         $perms = @($mj.permissions) + @($mj.host_permissions)
                         $risky = @($perms | Where-Object { $_ -match '(?i)<all_urls>|\*://\*/\*|webRequestBlocking|proxy|debugger|nativeMessaging' })
+                        # Des permissions larges ne rendent PAS une extension malveillante : la plupart
+                        # des extensions utiles en demandent. Simple mention " a verifier ", gravite faible.
                         if($risky.Count -ge 2){
-                            $nm = [string]$mj.name
-                            if($nm -match '^__MSG') { $nm = $e.Name }
-                            ThrAdd 'Navigateur' 'medium' "Extension $($b.n) a droits eleves : $nm" $e.FullName ("Autorisations sensibles : " + (($risky | Select-Object -First 3) -join ', ') + ". Supprimez-la si vous ne la connaissez pas")
+                            ThrAdd 'Navigateur' 'low' "Extension a verifier : $nm" $e.FullName ("Cette extension demande des acces etendus (" + (($risky | Select-Object -First 2) -join ', ') + "). Si vous l'avez installee volontairement, gardez-la ; sinon, verifiez-la dans les extensions de votre navigateur.")
                         }
                     }catch{}
                 }
