@@ -53,6 +53,11 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
+; Cross-promo opt-in : propose (sans jamais imposer) les autres logiciels gratuits SecureeTech.
+; Cases DÉCOCHÉES par défaut (Flags: unchecked). En installation silencieuse (mises à jour
+; automatiques d'OptiPC), elles restent décochées, donc rien n'est téléchargé ni installé.
+Name: "installpdf"; Description: "Installer aussi SecureeTech PDF — lire, modifier et signer vos PDF (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked
+Name: "installrecovery"; Description: "Installer aussi SecureeTech Recovery — retrouver des fichiers supprimés (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked
 
 [Files]
 Source: "..\build\OptiPC.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -148,6 +153,27 @@ begin
           RegDeleteKeyIncludingSubkeys(Root, Base + '\' + Keys[I]);
 end;
 
+{ Cross-promo opt-in : telecharge l'installateur officiel (toujours la derniere
+  version, via api.secureetech.com) du logiciel choisi par le client et le lance.
+  L'installateur compagnon s'affiche normalement (pas de /SILENT) : le client voit
+  ce qui s'installe et peut annuler. En cas d'echec (pas de connexion), on ignore
+  sans bloquer l'installation d'OptiPC. }
+procedure InstallerCompagnon(const Url, Fichier, Nom: String);
+var
+  Dest: String;
+  Code: Integer;
+begin
+  Dest := ExpandConstant('{tmp}\' + Fichier);
+  try
+    DownloadTemporaryFile(Url, Fichier, '', nil);
+  except
+    Log('OptiPC : telechargement de ' + Nom + ' impossible : ' + GetExceptionMessage);
+    Exit;
+  end;
+  if FileExists(Dest) then
+    Exec(Dest, '', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
@@ -155,5 +181,13 @@ begin
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall');
+    { Jamais pendant une mise a jour silencieuse d'OptiPC. }
+    if not WizardSilent then
+    begin
+      if WizardIsTaskSelected('installpdf') then
+        InstallerCompagnon('https://api.secureetech.com/v1/pdf/download', 'SecureeTechPDF-Setup.exe', 'SecureeTech PDF');
+      if WizardIsTaskSelected('installrecovery') then
+        InstallerCompagnon('https://api.secureetech.com/v1/recovery/download', 'SecureeTechRecovery-Setup.exe', 'SecureeTech Recovery');
+    end;
   end;
 end;
