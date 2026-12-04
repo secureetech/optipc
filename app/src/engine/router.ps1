@@ -151,6 +151,8 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/security/fix$"    { $r = Do-SecurityFix $b.action; break }
             "^/api/security/remove$" { if(Test-IsPro){ $r = Remove-ThreatItem $b.path; if($r.ok){ Add-OptiGain 'threats' 1 } } else { $r = @{ok=$false;msg="Fonction reservee a la version Premium"} }; break }
             "^/api/security/open$"   { $r = Open-ThreatPath $b.path; break }
+            "^/api/security/uninstall-pup$" { $qq = Use-OptiFreeQuota 'uninstall' 3; if($qq.ok){ $r = Invoke-PupUninstall $b.path; if($r.ok){ Add-OptiGain 'threats' 1 } } else { $r = $qq }; break }
+            "^/api/security/dns-reset$"     { $r = Reset-OptiDns $b.path; if($r.ok){ Add-OptiGain 'threats' 1 }; break }
             "^/api/access/status$"   { $r = Get-AccessStatus; break }
             "^/api/access/toggle$"   { $r = Set-AccessCtrl $b.feature ([bool]$b.enable); break }
             "^/api/antitracking$"    { $r = Invoke-AntiTracking; break }
