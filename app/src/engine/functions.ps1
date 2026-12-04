@@ -1989,18 +1989,68 @@ function Remove-ThreatItem {
 }
 function Open-ThreatPath {
     param($path)
+    # « Voir » montre l'element la ou il se trouve vraiment : un fichier dans l'Explorateur
+    # (selectionne), un logiciel indesirable dans la liste des applications, un DNS dans les
+    # connexions reseau. Avant, tout ce qui n'etait pas un fichier ouvrait un Explorateur vide.
     try{
-        # Si c'est un chemin Windows Defender ou un nom d'AV, ouvrir Securite Windows
-        if($path -match 'Windows Defender|Microsoft Defender|Defender' -or -not(Test-Path $path -EA SilentlyContinue)){
-            Start-Process 'windowsdefender:' -EA SilentlyContinue
-            @{ok=$true;msg='Securite Windows ouverte'}
-        } else {
-            $dir=Split-Path $path -Parent -EA SilentlyContinue
-            if($dir -and (Test-Path $dir)){Start-Process 'explorer.exe' -ArgumentList "/select,`"$path`"" -EA SilentlyContinue}
-            else{Start-Process 'explorer.exe' -EA SilentlyContinue}
-            @{ok=$true}
+        $p = [string]$path
+        if($p -match '(?i)Registry::|^HK(LM|CU|EY_)'){
+            Start-Process 'ms-settings:appsfeatures' -EA SilentlyContinue
+            return @{ok=$true;msg='Liste des applications installees ouverte'}
         }
-    }catch{@{ok=$false}}
+        if($p -match '(?i)^Interface '){
+            Start-Process 'ncpa.cpl' -EA SilentlyContinue
+            return @{ok=$true;msg='Connexions reseau ouvertes'}
+        }
+        if($p -match '(?i)Windows Defender|Microsoft Defender'){
+            Start-Process 'windowsdefender:' -EA SilentlyContinue
+            return @{ok=$true;msg='Securite Windows ouverte'}
+        }
+        if(Test-Path -LiteralPath $p -PathType Leaf -EA SilentlyContinue){
+            Start-Process 'explorer.exe' -ArgumentList "/select,`"$p`"" -EA SilentlyContinue
+            return @{ok=$true;msg='Fichier affiche dans l Explorateur'}
+        }
+        if(Test-Path -LiteralPath $p -PathType Container -EA SilentlyContinue){
+            Start-Process 'explorer.exe' -ArgumentList "`"$p`"" -EA SilentlyContinue
+            return @{ok=$true;msg='Dossier ouvert'}
+        }
+        $dir = Split-Path $p -Parent -EA SilentlyContinue
+        if($dir -and (Test-Path -LiteralPath $dir -EA SilentlyContinue)){
+            Start-Process 'explorer.exe' -ArgumentList "`"$dir`"" -EA SilentlyContinue
+            return @{ok=$true;msg='Dossier ouvert (le fichier n existe plus)'}
+        }
+        @{ok=$false;msg='Element introuvable sur le disque (deja supprime ?)'}
+    }catch{ @{ok=$false;msg=$_.Exception.Message} }
+}
+
+# Logiciel indesirable detecte par l'analyse : on le desinstalle avec son propre desinstalleur
+# (meme moteur que « Mes applications », jamais en suppression forcee automatique).
+function Invoke-PupUninstall {
+    param($regPath)
+    try{
+        $k = Get-ItemProperty -LiteralPath $regPath -EA Stop
+        $app = @{
+            name = [string]$k.DisplayName; publisher = [string]$k.Publisher; id = (Split-Path $regPath -Leaf)
+            uninstallString = [string]$k.UninstallString; quietUninstall = [string]$k.QuietUninstallString
+            installLocation = [string]$k.InstallLocation; type = 'win32'
+        }
+        if(-not $app.uninstallString -and -not $app.quietUninstall){
+            return @{ok=$false;msg="Ce programme n'a pas de desinstalleur : utilisez Mes applications > Supprimer de force"}
+        }
+        $r = Invoke-AppUninstallV2 $app 'normal'
+        @{ok=[bool]$r.success; msg=[string]$r.message}
+    }catch{ @{ok=$false;msg='Programme introuvable (deja desinstalle ?)'} }
+}
+
+# DNS detourne : on remet la carte reseau en DNS automatique (fourni par la box).
+function Reset-OptiDns {
+    param($iface)
+    try{
+        $alias = ([string]$iface) -replace '(?i)^Interface\s+',''
+        Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -EA Stop
+        try{ Clear-DnsClientCache -EA SilentlyContinue }catch{}
+        @{ok=$true;msg="DNS de $alias remis en automatique"}
+    }catch{ @{ok=$false;msg=$_.Exception.Message} }
 }
 
 
@@ -2137,7 +2187,16 @@ function Invoke-ScanPhase([int]$ph){
                 $nl = $p.ProcessName.ToLower()
                 $pp = ''
                 try{ $pp = [string]$p.Path }catch{}
-                foreach($b in $malN){ if($nl -match [regex]::Escape($b)){ ThrAdd 'Malware' 'critical' "Virus actif : $($p.ProcessName)" $(if($pp){$pp}else{"PID $($p.Id)"}) 'Programme malveillant connu en cours d execution sur votre PC'; break } }
+                foreach($b in $malN){
+                    # Nom complet uniquement (bdredline.exe de Bitdefender contient « redline » sans etre RedLine).
+                    if($nl -match ('(^|[^a-z])' + [regex]::Escape($b) + '([^a-z]|$)')){
+                        # Un programme signe par un editeur reconnu n'est pas accuse sur son seul nom.
+                        $signed = $false
+                        if($pp){ try{ $signed = ((Get-AuthenticodeSignature -FilePath $pp -EA Stop).Status -eq 'Valid') }catch{} }
+                        if(-not $signed){ ThrAdd 'Malware' 'critical' "Virus actif : $($p.ProcessName)" $(if($pp){$pp}else{"PID $($p.Id)"}) 'Programme malveillant connu en cours d execution sur votre PC' ([bool]$pp) }
+                        break
+                    }
+                }
                 if($sysP.ContainsKey("$nl.exe") -or $sysP.ContainsKey($nl)){
                     $expect = $sysP["$nl.exe"]; if(-not $expect){ $expect = $sysP[$nl] }
                     if($pp -and $expect -and $pp.ToLower() -ne $expect){
