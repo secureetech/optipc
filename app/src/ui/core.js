@@ -88,7 +88,7 @@ function _edRepUE(){
    sans passer par la page du site (où le client cherchait les prix). */
 const BUY_LINKS={
   mois:'https://buy.stripe.com/14A28sgml0TScvy1j67AL2C',
-  an:'https://buy.stripe.com/eVq8wQ1rr7ig2UY0f27AL2D'
+  an:'https://buy.stripe.com/7sY5kE5HHfOM7bebXK7AL2K'
 };
 /* Version des documents juridiques. En l'incrementant, tous les clients
    devront accepter a nouveau au prochain lancement. */
