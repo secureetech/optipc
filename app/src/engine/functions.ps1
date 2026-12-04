@@ -1994,6 +1994,16 @@ function Open-ThreatPath {
     # connexions reseau. Avant, tout ce qui n'etait pas un fichier ouvrait un Explorateur vide.
     try{
         $p = [string]$path
+        # Extension de navigateur : on ouvre la page des extensions du bon navigateur et du bon
+        # profil, directement sur l'extension (bouton « Supprimer »). Effacer son dossier ne marche
+        # pas : le navigateur la retelecharge.
+        if($p -match '(?i)\\(Google\\Chrome|Microsoft\\Edge|BraveSoftware\\Brave-Browser)\\User Data\\([^\\]+)\\Extensions\\([a-p]{32})'){
+            $br = $matches[1]; $prof = $matches[2]; $id = $matches[3]
+            $exe = 'chrome'; $sch = 'chrome'
+            if($br -match '(?i)Edge'){ $exe = 'msedge'; $sch = 'edge' } elseif($br -match '(?i)Brave'){ $exe = 'brave'; $sch = 'brave' }
+            Start-Process $exe -ArgumentList ('--profile-directory="' + $prof + '"'), ($sch + '://extensions/?id=' + $id) -EA Stop
+            return @{ok=$true;msg='Extension affichee dans le navigateur : cliquez sur « Supprimer » pour la retirer'}
+        }
         if($p -match '(?i)Registry::|^HK(LM|CU|EY_)'){
             Start-Process 'ms-settings:appsfeatures' -EA SilentlyContinue
             return @{ok=$true;msg='Liste des applications installees ouverte'}
