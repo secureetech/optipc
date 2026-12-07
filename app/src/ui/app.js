@@ -25,9 +25,9 @@ try{ window.chrome.webview.addEventListener('message',e=>{ const m=e.data||{}; i
 })();
 
 /* ── Prix et identité ──────────────────────────────────────────────── */
-EDITEUR.prixPro='49,90 € par an (ou 13,90 € par mois)';
-EDITEUR.dureePro='Abonnement annuel, 1 ordinateur';
-const PRICES={month:'13,90 €',year:'49,90 €'};
+EDITEUR.prixPro='49,90 € par an';
+EDITEUR.dureePro='Licence annuelle, 1 ordinateur';
+const PRICES={year:'49,90 €'};
 // Limites de la version gratuite (27/10/2026) : le moteur répond {premium:true, quota:'startup'|'uninstall'}
 (function(){ try{ const post=API.post; const MSG={startup:'La version gratuite permet de retirer 2 programmes du démarrage. Passez en Premium pour alléger complètement le démarrage de Windows.',uninstall:'La version gratuite permet 3 désinstallations par mois. Passez en Premium pour désinstaller sans limite.'}; API.post=async function(u,b,t){ const r=await post.call(API,u,b,t); try{ if(r&&r.premium&&!_isPro){ showProGate(MSG[r.quota]||'Cette fonction est incluse dans Premium.'); } }catch(e){} return r; }; }catch(e){} })();
 function ouvrirLien(u){ try{ window.open(u,'_blank'); toast('Ouverture dans votre navigateur…','ok'); }catch(e){} }
@@ -1226,7 +1226,7 @@ function renderPlanCompare(){
     +'<div class="cmp-col"><div class="cmp-head">Gratuit'+(_isPro?'':' <span class="cmp-badge-cur">Votre version</span>')+'</div><div class="cmp-sub">Pour voir ce qui ne va pas et faire le ménage de base.</div><div class="cmp-price" style="color:var(--dim)">0 €<small>Sans limite de durée, sans publicité</small></div><ul class="cmp-list">'+free.map(f=>'<li class="cmp-li'+(f[1]?'':' no')+'"><span>'+(f[1]?'✅':'🔒')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta ghost" onclick="revokeLicense()">Revenir à la version gratuite</button>':'<button class="cmp-cta ghost" disabled>Version actuelle</button>')+'</div>'
     +'<div class="cmp-col pro"><div class="cmp-ribbon">⭐ Recommandé</div><div class="cmp-head">⭐ Premium'+(_isPro?' <span class="cmp-badge-cur">Votre version</span>':'')+'</div><div class="cmp-sub">Pour qu’OptiPC répare vraiment, tout seul, et que quelqu’un décroche quand vous appelez.</div>'
-    +'<div class="plans"><div class="plan"><b>'+PRICES.month+'</b><span>par mois</span></div><div class="plan best"><b>'+PRICES.year+'</b><span>par an</span></div></div>'
+    +'<div class="plans"><div class="plan best"><b>'+PRICES.year+'</b><span>par an</span></div></div>'
     +'<ul class="cmp-list">'+prem.map(f=>'<li class="cmp-li'+(f[1]?' hot':'')+'"><span>'+(f[1]?'⭐':'✅')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta buy" disabled>✅ Premium actif</button>':'<button class="cmp-cta buy" onclick="openBuyPage()">Passer en Premium</button>'+(_trialAvailable()?'<button class="cmp-cta ghost" onclick="openTrial()">Essayer gratuitement 5 jours</button>':'')+'<button class="cmp-cta ghost" onclick="goActivate()">J’ai déjà une clé</button>')
     +'<div class="cmp-foot">'+(_isPro?'Merci de votre confiance.':'Une question ? Appelez le <b>'+EDITEUR.tel+'</b>, un technicien répond en français.')+'</div></div></div>';
