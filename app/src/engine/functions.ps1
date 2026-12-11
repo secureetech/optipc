@@ -359,7 +359,7 @@ function Remove-StartupItem($name,$regPath,$command){
     try{
         $nm = [string]$name; $rp = [string]$regPath
         if(-not $nm){ return @{ok=$false;msg='Element inconnu'} }
-        if($nm -match '^(?i)OptiPC'){ return @{ok=$false;msg='OptiPC a besoin de demarrer pour le nettoyage automatique'} }
+        if($nm -match '^OptiPC$'){ return @{ok=$false;msg='OptiPC a besoin de demarrer pour le nettoyage automatique'} }
         $saved = $null
         if($rp -eq 'Startup Folder'){
             $lnk = [string]$command
