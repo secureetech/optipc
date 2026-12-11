@@ -13,7 +13,8 @@ namespace OptiPC
             Native.FixShortPathEnvironment();
             // 30/11/2026 : OptiPC passe apres les programmes du client (priorite basse, heritee par
             // l'interface et par les outils qu'il lance) : une analyse ne doit plus figer le PC.
-            try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; } catch { }
+            // Priorite basse, et sur un PC modeste priorite « inactive » sur un seul coeur (mode PC leger).
+            LightMode.Apply();
             Deps.Install();
             bool atLogon = args.Any(a => string.Equals(a, "-AuDemarrage", StringComparison.OrdinalIgnoreCase));
             bool silent = args.Any(a => string.Equals(a, "-Silent", StringComparison.OrdinalIgnoreCase));

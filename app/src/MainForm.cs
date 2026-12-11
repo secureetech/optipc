@@ -392,6 +392,15 @@ namespace OptiPC
                     RouteResult rr;
                     if (path == "/api/browse") rr = await BrowseAsync(ParseQuery(uri.Query, "type"));
                     else if (path == "/api/app/info") rr = new RouteResult { Status = 200, Json = Json.Serialize(AppInfo()) };
+                    else if (path == "/api/lightmode")
+                    {
+                        // Mode PC leger : gere ici (et non par le moteur) pour repondre meme pendant une analyse.
+                        if (e.Request.Method == "POST" && !string.IsNullOrEmpty(body))
+                        {
+                            try { var d = Json.Deserialize<System.Collections.Generic.Dictionary<string, object>>(body); if (d != null && d.ContainsKey("mode")) LightMode.Mode = Convert.ToString(d["mode"]); } catch { }
+                        }
+                        rr = new RouteResult { Status = 200, Json = Json.Serialize(LightMode.Info()) };
+                    }
                     else if (path == "/api/force-queue") rr = new RouteResult { Status = 200, Json = Json.Serialize(new { paths = _app.TakeForceQueue() }) };
                     else if (path == "/api/quit") { rr = new RouteResult { Status = 200, Json = "{\"ok\":true}" }; BeginInvoke(new Action(() => _app.Quit())); }
                     else

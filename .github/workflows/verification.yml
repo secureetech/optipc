@@ -102,4 +102,50 @@ jobs:
           $tn = Get-OptiTune
           $auto = @($tn.items | Where-Object { $_.todo -gt 0 -and @('game','power','disk','faststart') -notcontains $_.id }).Count
           if($tn.count -ne $auto){ throw "Compteur des réglages : la défragmentation ou le démarrage rapide sont encore comptés" }
+          # Liste blanche (11/12/2026) : plusieurs « Ignorer » de suite ne doivent plus s'ecraser.
+          [void](Clear-WhiteList)
+          foreach($i in 1..3){ [void](Add-WhiteList "C:\test\f$i.exe" "Menace $i") }
+          [void](Add-WhiteListMany @(@{path='C:\test\g1.exe';name='G1';cat='Fichier'},@{path='C:\test\g2.exe';name='G2';cat='Fichier'}))
+          $wl = @(Get-WhiteList)
+          Write-Host "Liste blanche : $($wl.Count) element(s)"
+          if($wl.Count -ne 5){ throw "Liste blanche : $($wl.Count)/5 elements" }
+          foreach($i in 1..3){ if(-not (Test-OptiIgnored @{name="Menace $i";path="C:\test\f$i.exe"} $wl)){ throw "Element ignore n°$i perdu" } }
+          $li = @((Get-WhiteListItems).items)
+          if($li.Count -ne 5 -or (@($li | Where-Object { $_.name -eq 'G2' })[0]).cat -ne 'Fichier'){ throw "Liste des elements ignores illisible" }
+          [void](Remove-WhiteListEntry $li[0].key)
+          if(@(Get-WhiteList).Count -ne 4){ throw "Reactivation d'un element impossible" }
+          [IO.File]::WriteAllText((Get-OptiWhiteListFile), '[["id::a||c:\\a.exe","id::b||c:\\b.exe"],"id::c||c:\\c.exe"]')
+          if(@(Get-WhiteList).Count -ne 3){ throw "Ancien fichier abime non repare" }
+          [void](Clear-WhiteList)
+          Write-Host "Liste blanche : OK"
+          # Retrait definitif d'un programme du demarrage ; OptiPC lui-meme est protege.
+          $run = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+          New-ItemProperty -Path $run -Name 'OptiPCTestDemarrage' -Value 'notepad.exe' -Force | Out-Null
+          $rs = Remove-StartupItem 'OptiPCTestDemarrage' $run ''
+          if(-not $rs.ok -or ((Get-Item $run).GetValueNames() -contains 'OptiPCTestDemarrage')){ throw "Retrait du demarrage : $($rs.msg)" }
+          if((Remove-StartupItem 'OptiPC' $run '').ok){ throw "OptiPC retire de son propre demarrage" }
+          Write-Host "Retrait du demarrage : OK"
+          # Antivirus : jamais classes « Fabricant », leurs dossiers d'exclusion ne sont pas signales.
+          if((Get-OptiAppKind 'McAfee LiveSafe' 'McAfee, LLC' '') -eq 'oem'){ throw "McAfee classe Fabricant" }
+          if((Get-OptiAppKind 'Avast Free Antivirus' 'Gen Digital Inc.' '') -eq 'oem'){ throw "Avast classe Fabricant" }
+          if('C:\ProgramData\Kaspersky Lab\AVP21.24\Data\webview2' -notmatch (Get-OptiSecVendorRx)){ throw "Dossier Kaspersky non reconnu" }
+          if('C:\Users\x\Downloads\outil' -match (Get-OptiSecVendorRx)){ throw "Dossier ordinaire pris pour un antivirus" }
+          # Agent Assistance SecureeTech reconnu seulement s'il pointe vers notre serveur.
+          $ag1 = Join-Path $env:TEMP 'meshagent32-test.exe'; [IO.File]::WriteAllText($ag1, ('MZ' + ('x' * 5000) + 'MeshServer=wss://remote.secureetech.com:443/agent.ashx'))
+          $ag2 = Join-Path $env:TEMP 'meshagent64-autre.exe'; [IO.File]::WriteAllText($ag2, ('MZ' + ('x' * 5000) + 'MeshServer=wss://mesh.arnaque.example:443/agent.ashx'))
+          if(-not (Test-IsSecureeTechAgent $ag1)){ throw "Agent SecureeTech non reconnu" }
+          if(Test-IsSecureeTechAgent $ag2){ throw "Agent d'un autre serveur accepte" }
+          Remove-Item $ag1, $ag2 -Force
+          Write-Host "Antivirus et agent : OK"
+          # Nettoyage automatique mensuel ; un « Desactive » choisi par le client est memorise.
+          [void](Set-CleaningSchedule 'monthly' '03:00')
+          if((Get-CleaningSchedule).frequency -ne 'monthly'){ throw "Frequence mensuelle non enregistree" }
+          [void](Set-CleaningSchedule 'remove' '')
+          if(-not (Test-Path "$env:LOCALAPPDATA\OptiPC\schedule-off.txt")){ throw "Desactivation du client non memorisee" }
+          [void](Set-CleaningSchedule 'monthly' '03:00')
+          if(Test-Path "$env:LOCALAPPDATA\OptiPC\schedule-off.txt"){ throw "Desactivation non levee" }
+          [void](Set-CleaningSchedule 'remove' ''); Remove-Item "$env:LOCALAPPDATA\OptiPC\schedule-off.txt" -Force
+          $tick = Invoke-OptiScheduleTick
+          if(Test-Path "$env:LOCALAPPDATA\OptiPC\schedule.json"){ throw "Mensuel active sans Premium" }
+          Write-Host "Nettoyage mensuel : OK"
           Write-Host "TOUT EST BON"

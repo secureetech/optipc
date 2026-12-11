@@ -89,12 +89,12 @@ namespace OptiPC
             {
                 Task.Run(() => RunSilentClean());
             }
-            else if (!(atLogon && !GetSetting("openAtStartup", true)))
+            else if (!(atLogon && !GetSetting("openAtLogon", false)))
             {
                 ShowMain();
             }
 
-            if (atLogon && GetSetting("notifStartup", true))
+            if (atLogon && GetSetting("notifLogon", false))
                 ShowBalloon("OptiPC", "OptiPC veille sur votre PC. Double-cliquez sur son icône pour l'ouvrir.", ToolTipIcon.Info, false);
         }
 
@@ -158,6 +158,7 @@ namespace OptiPC
             catch { }
 
             CheckForceQueue();
+            LightMode.Watch();
 
             var now = DateTime.Now;
             if (now >= _nextSchedule && Interlocked.CompareExchange(ref _tickBusy, 1, 0) == 0)

@@ -1,0 +1,35 @@
+# Vérifie que le logiciel OptiPC (C# + interface) se compile à chaque envoi de code.
+# Rien n'est signé ni publié ici : la version signée sort du workflow « OptiPC release »
+# du dépôt secureetech-pdf.
+name: Compilation
+
+on:
+  push:
+    paths: ["app/**", ".github/workflows/compilation.yml"]
+  workflow_dispatch:
+
+jobs:
+  compiler:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Syntaxe de l'interface
+        shell: pwsh
+        run: |
+          foreach ($f in 'app/src/ui/core.js', 'app/src/ui/app.js') {
+            node -e "new Function(require('fs').readFileSync('$f','utf8'))"
+            if ($LASTEXITCODE -ne 0) { throw "Erreur de syntaxe : $f" }
+          }
+      - name: Compilation d'OptiPC et du lanceur
+        shell: pwsh
+        run: |
+          dotnet build app/src/OptiPC.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "Compilation d'OptiPC échouée" }
+          dotnet build app/launcher/OptiPCDemarrage.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "Compilation du lanceur échouée" }

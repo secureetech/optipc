@@ -117,10 +117,10 @@ function showSec(name,el){
   if(name==='clean'){ cleanTab('quick'); }
   if(name==='space'){ if(_space)renderSpace(); }
   if(name==='protect'){ loadSecStatus(); loadAccessStatus(); if(first&&!window._brw)loadBrowserHijack(); else if(window._brw)renderBrowserHijack(window._brw); }
-  if(name==='apps'){ if(first){ loadApps(); loadStartup(); if(!window._softUpd)loadSoftUpdatesCount(); } else appCounts(); }
+  if(name==='apps'){ if(first){ loadApps(); loadStartup(); if(!window._softUpd&&!_liteOn())loadSoftUpdatesCount(); } else appCounts(); }   // PC leger : la recherche des mises a jour (lourde) attend que le client ouvre l'onglet
   if(name==='health'){ loadHealth(false); loadDiskInfo(); if(first)loadSysInfo(); }
   if(name==='network'){ if(first)loadNetwork(false); }
-  if(name==='tools'){ loadTune(); loadQuarantine(); loadRestorePoints(); loadWinOld(); const adv=$('adv-card'); if(adv&&!adv._hooked){ adv._hooked=true; adv.addEventListener('toggle',()=>{ if(adv.open&&!adv._loaded){ adv._loaded=true; loadRam(); loadPowerPlans(); loadServices(); loadVirtMem(); } }); } }
+  if(name==='tools'){ loadTune(); loadQuarantine(); loadIgnored(); loadRestorePoints(); loadWinOld(); const adv=$('adv-card'); if(adv&&!adv._hooked){ adv._hooked=true; adv.addEventListener('toggle',()=>{ if(adv.open&&!adv._loaded){ adv._loaded=true; loadRam(); loadPowerPlans(); loadServices(); loadVirtMem(); } }); } }
   if(name==='params'){ renderPlanCompare(); loadScheduleStatus(); loadNotifSetting(); syncSettingsUI(); }
 }
 function goSec(name){ showSec(name,null); }
@@ -899,13 +899,28 @@ async function loadStartup(){
     if(_appsData.length&&$('ap-cards'))renderApps();
     const useless=items.filter(isUselessStartup);
     let h=useless.length?'<div class="st-row" style="background:var(--acc-soft2)"><span style="flex:1"><b>'+useless.length+' programme'+(useless.length>1?'s':'')+' inutile'+(useless.length>1?'s':'')+' au démarrage</b><br><span class="muted" style="font-size:13px">Ils restent installés, ils ne se lancent simplement plus tout seuls.</span></span><button class="btn-su btn-primary" onclick="disableUseless()">Tout désactiver</button></div>':'';
-    h+=items.map(i=>{ const col=appIni(i.name||'?'), u=isUselessStartup(i);
+    h+=items.map((i,idx)=>{ const col=appIni(i.name||'?'), u=isUselessStartup(i);
       return '<div class="st-row"><div class="app-init" style="background:'+col+'22;color:'+col+'">'+esc(String(i.name||'?').substring(0,2).toUpperCase())+'</div><div style="flex:1;min-width:0"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(i.name)+(u?' <span class="tag-useless">Inutile au démarrage</span>':'')+'</div><div style="font-size:12.5px;color:'+(i.enabled?'var(--acc-text)':'var(--muted)')+'">'+(i.enabled?'Se lance avec Windows':'Désactivé du démarrage')+'</div></div>'
+        +(/^optipc$/i.test(String(i.name||''))?'':'<button class="btn-su btn-ghost" style="padding:6px 9px;margin-right:10px" title="Retirer définitivement du démarrage (le programme reste installé)" onclick="removeStartup('+idx+')">'+svgI('trash',15)+'</button>')
         +'<label class="tog" title="'+(i.enabled?'Désactiver du démarrage':'Activer au démarrage')+'"><input type="checkbox" '+(i.enabled?'checked':'')+' onchange="toggleStartup(\''+escS(i.name)+'\',\''+escS(i.regPath||'')+'\',this.checked,this.parentElement)"><span class="tog-sl"></span></label></div>'; }).join('')||'<div class="empty-note" style="padding:16px">Aucun programme au démarrage.</div>';
     if(el)el.innerHTML=h;
     const sl=$('startup-list'); if(sl)sl.innerHTML='';
     appCounts();
   }catch(e){ if(el)el.innerHTML='<div class="empty-note" style="color:var(--red);padding:16px">Lecture impossible.</div>'; }
+}
+function removeStartup(idx){
+  const it=(window._startItems||[])[idx]; if(!it)return;
+  const name=String(it.name||''), regPath=it.regPath||'', command=it.command||'';
+  showConfirm('Retirer « '+name+' » du démarrage ?','L’entrée est supprimée définitivement : le programme ne se lancera plus avec Windows. Il reste installé et vous pouvez toujours l’ouvrir normalement.',async()=>{
+    loading(true,'Retrait du démarrage…');
+    try{
+      const r=await API.post('/api/startup/remove',{name,regPath,command},30000);
+      if(r&&r.ok){ toast(name+' retiré du démarrage','ok'); addLog('Démarrage : '+name+' supprimé',{demarrage:1}); }
+      else if(r&&r.premium){ showProGate('La version gratuite permet d’alléger 2 programmes au démarrage. Passez en Premium pour tout retirer.'); }
+      else toast((r&&r.msg)||'Impossible de retirer cet élément','err');
+    }catch(e){ toast('Erreur','err'); }
+    loading(false); loadStartup();
+  });
 }
 async function disableUseless(){
   const list=(window._startItems||[]).filter(isUselessStartup); if(!list.length)return;
@@ -1171,7 +1186,7 @@ async function sendCallback(){
 function _setFreeUI(){
   const tp=$('tb-prem'); if(tp){ tp.classList.remove('is-on'); tp.querySelector('span').textContent='Passer en Premium'; tp.onclick=openPremium; }
   const t=$('sb-prem-title'); if(t)t.textContent='OptiPC Premium';
-  const de=$('sb-prem-desc'); if(de)de.textContent='Nettoyage automatique chaque semaine, mises à jour des logiciels, aucune limite.';
+  const de=$('sb-prem-desc'); if(de)de.textContent='Nettoyage automatique chaque mois, mises à jour des logiciels, aucune limite.';
   const spp=$('sb-prem-price'); if(spp)spp.style.display='';
   const ba=$('btn-activate-pro'); if(ba){ ba.style.display=''; ba.textContent='Passer en Premium'; }
   const pb=$('prem-banner'); if(pb)pb.style.display='';
@@ -1231,7 +1246,9 @@ function renderPlanCompare(){
     +(_isPro?'<button class="cmp-cta buy" disabled>✅ Premium actif</button>':'<button class="cmp-cta buy" onclick="openBuyPage()">Passer en Premium</button>'+(_trialAvailable()?'<button class="cmp-cta ghost" onclick="openTrial()">Essayer gratuitement 5 jours</button>':'')+'<button class="cmp-cta ghost" onclick="goActivate()">J’ai déjà une clé</button>')
     +'<div class="cmp-foot">'+(_isPro?'Merci de votre confiance.':'Une question ? Appelez le <b>'+EDITEUR.tel+'</b>, un technicien répond en français.')+'</div></div></div>';
   const ab=$('about-editeur');
-  if(ab)ab.innerHTML='Édité par <b>'+esc(EDITEUR.societe)+'</b><br>'+(_edAdresse()?esc(_edAdresse())+'<br>':'')+'© 2026 '+esc(EDITEUR.societe)+' — marque '+esc(EDITEUR.marque);
+  /* 11/12/2026 : l'interface ne montre que la marque. L'identite complete de l'editeur
+     (societe, pays) reste dans les Conditions generales, le contrat et la confidentialite. */
+  if(ab)ab.innerHTML='© 2026 '+esc(EDITEUR.marque)+' · <a href="#" onclick="showCGU();return false">Mentions légales</a>';
 }
 function showLicPro(){ if(_isPro){ toast('Premium est déjà actif','info'); return; } const k=$('lic-key'); if(k){ k.focus(); } showProGate('Entrez votre clé Premium dans Paramètres, ou appelez-nous au 05 54 54 23 43 pour en obtenir une.'); }
 function showWelcomeOnce(){ if(_welcomeAlreadyShown)return; const ph=($('hero')||{dataset:{}}).dataset.phase; if(ph&&ph!=='idle'&&ph!=='fixed')return; _welcomeAlreadyShown=true; try{ if(localStorage.getItem('optipc_welcome2'))return; localStorage.setItem('optipc_welcome2','1'); }catch(e){} const ov=$('welcome-ov'); if(ov)ov.classList.add('show'); }

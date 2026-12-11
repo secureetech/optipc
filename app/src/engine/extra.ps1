@@ -1125,9 +1125,24 @@ function Write-OptiSchedLog($msg){
     try { [IO.File]::AppendAllText($f, "[$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')] $msg`n", [Text.Encoding]::UTF8) } catch {}
 }
 
+# Nettoyage mensuel active d'office pour les clients Premium (11/12/2026), sauf
+# si le client l'a lui-meme desactive (schedule-off.txt). Verifie au plus toutes
+# les 15 minutes : la licence n'est pas relue chaque minute.
+function Enable-OptiDefaultSchedule($sf){
+    if($global:OptiDefSchedNext -and (Get-Date) -lt $global:OptiDefSchedNext){ return }
+    $global:OptiDefSchedNext = (Get-Date).AddMinutes(15)
+    if(Test-Path "$env:LOCALAPPDATA\OptiPC\schedule-off.txt"){ return }
+    if(-not (Test-IsPro)){ return }
+    $d = Split-Path $sf -Parent
+    if(-not (Test-Path $d)){ [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+    $cfg = @{frequency='monthly';time='03:00';lastRun=(Get-Date -Format 'yyyy-MM-ddTHH:mm:ss');auto=$true} | ConvertTo-Json
+    [IO.File]::WriteAllText($sf, $cfg, [Text.Encoding]::UTF8)
+    Write-OptiSchedLog 'Nettoyage mensuel active par defaut (Premium)'
+}
+
 function Invoke-OptiScheduleTick {
     $sf = "$env:LOCALAPPDATA\OptiPC\schedule.json"
-    if(-not (Test-Path $sf)){ return @{ran=$false} }
+    if(-not (Test-Path $sf)){ try{ Enable-OptiDefaultSchedule $sf }catch{}; return @{ran=$false} }
     try{
         $sc = Get-Content $sf -Raw -EA Stop | ConvertFrom-Json
         $now = Get-Date
@@ -1141,6 +1156,13 @@ function Invoke-OptiScheduleTick {
             $tgt = Get-Date -Hour $t.Hour -Minute $t.Minute -Second 0
             $dayOk = ($sc.frequency -eq 'daily') -or ($now.DayOfWeek -eq [DayOfWeek]::Monday)
             if($dayOk -and $now -ge $tgt -and $last.Date -lt $now.Date){ $run = $true; $raison = "$($sc.frequency) $($sc.time)" }
+        }
+        elseif($sc.frequency -eq 'monthly'){
+            # 30 jours apres le dernier nettoyage, sans jour ni heure fixe : un PC eteint ne rate
+            # jamais son nettoyage. On attend 10 minutes apres le lancement d'OptiPC pour ne pas
+            # ralentir le demarrage de Windows.
+            $up = 9999; try{ $up = ($now - (Get-Process -Id $PID).StartTime).TotalMinutes }catch{}
+            if(($now - $last).TotalDays -ge 30 -and $up -ge 10){ $run = $true; $raison = 'mensuel' }
         }
         if(-not $run){ return @{ran=$false} }
         # Le nettoyage planifie est une fonction Premium.
