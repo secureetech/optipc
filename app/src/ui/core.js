@@ -86,24 +86,24 @@ function _edRepUE(){
 
 /* Achat direct (10/11/2026) : le logiciel ouvre la page de paiement Stripe,
    sans passer par la page du site (où le client cherchait les prix). */
+/* Une seule formule depuis le 04/12/2026 : Premium 49,90 € par an. */
 const BUY_LINKS={
-  mois:'https://buy.stripe.com/14A28sgml0TScvy1j67AL2C',
   an:'https://buy.stripe.com/7sY5kE5HHfOM7bebXK7AL2K'
 };
 /* Version des documents juridiques. En l'incrementant, tous les clients
    devront accepter a nouveau au prochain lancement. */
 const CONSENT_VERSION='1.0';
 
-/* Sans formule précise : on affiche le choix mensuel / annuel. */
+/* Sans formule précise : on affiche la fenêtre Premium (formule annuelle). */
 function openBuyPage(plan){
-  if(plan!=='mois'&&plan!=='an'){ showProGate('Choisissez votre formule. Paiement sécurisé, votre clé Premium s’affiche juste après et arrive par e-mail.',{title:'Passer en Premium'}); return; }
+  if(plan!=='an'){ showProGate('Choisissez votre formule. Paiement sécurisé, votre clé Premium s’affiche juste après et arrive par e-mail.',{title:'Passer en Premium'}); return; }
   buyPlan(plan);
 }
 /* window.open passe par OptiPC.exe, qui ouvre le navigateur avec les droits
    normaux du client (et non administrateur). */
 function buyPlan(plan){
   closeProGate();
-  const url=BUY_LINKS[plan==='mois'?'mois':'an']+'?client_reference_id=src_optipc_app';
+  const url=BUY_LINKS.an+'?client_reference_id=src_optipc_app';
   try{ window.open(url,'_blank'); toast('Page de paiement ouverte dans votre navigateur','ok'); }catch(e){ toast('Rendez-vous sur secureetech.com','info'); }
 }
 function _edPrix(){ return EDITEUR.prixPro ? EDITEUR.prixPro : ''; }
@@ -256,7 +256,7 @@ function showSec(name,el){
   if(name==='apps'){loadApps();}
   if(name==='monpc'){loadSysInfo();loadDiskInfo();}
   if(name==='params'){renderPlanCompare();}
-  if(name==='params'){loadScheduleStatus();loadQuarantine();loadNotifSetting();}
+  if(name==='params'){loadScheduleStatus();loadQuarantine();loadIgnored();loadNotifSetting();}
 }
 
 // ── CARE ─────────────────────────────────────────────────────────────────────
@@ -788,7 +788,11 @@ function _showRes(data){
       ?'<button class="tact" style="background:rgba(240,136,62,.15);color:var(--orange)" onclick="_thrBulk(\'quar\')">Quarantaine (sélection)</button><button class="tact tact-del" onclick="_thrBulk(\'del\')">Supprimer (sélection)</button>'
       :'<button class="tact" style="background:rgba(var(--acc-rgb),.12);color:var(--acc-text)" onclick="showProGate(\'Mettez en quarantaine toutes les menaces en un clic avec la version Premium.\')">&#128274; Quarantaine (sélection)</button><button class="tact" style="background:rgba(var(--acc-rgb),.12);color:var(--acc-text)" onclick="showProGate(\'Supprimez toutes les menaces en un clic avec la version Premium.\')">&#128274; Supprimer (sélection)</button>'):'')
     +'</div>';
-  const thrH=bulk+'<div class="threat-list-wrap">'+[...th].sort((a,b)=>(so[a.sev]||9)-(so[b.sev]||9)).map(t=>{
+  /* Selection par groupe (11/12/2026) : un clic coche toutes les menaces d'un meme type. */
+  const cats={};th.forEach(t=>{const k=String(t.cat||'Autre');cats[k]=(cats[k]||0)+1;});
+  const catRow=Object.keys(cats).length>1?'<div id="thr-cats" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;font-size:11.5px"><span style="color:var(--muted);font-weight:600">Sélectionner un groupe :</span>'
+    +Object.keys(cats).sort().map(k=>'<button class="tact" style="background:rgba(var(--inv-rgb),.05);color:var(--dim)" onclick="_thrSelCat(\''+escS(k)+'\')">'+esc(k)+' ('+cats[k]+')</button>').join('')+'</div>':'';
+  const thrH=bulk+catRow+'<div class="threat-list-wrap">'+[...th].sort((a,b)=>(so[a.sev]||9)-(so[b.sev]||9)).map(t=>{
     const c=sevC[t.sev]||'var(--dim)',l=sevL[t.sev]||String(t.sev).toUpperCase();
     const imp=threatImpact(t);
     let ac='<div class="threat-actions"><button class="tact tact-view" onclick="_oTh(this,\''+escS(t.path)+'\')">Voir</button>';
@@ -805,7 +809,7 @@ function _showRes(data){
     ac+='</div>';
     return '<div class="threat-card" style="border-left-color:'+c+'">'
       +'<div class="threat-card-head">'
-      +'<input type="checkbox" class="thr-cb" data-path="'+escS(t.path)+'" data-name="'+escS(t.name)+'" data-candel="'+(t.canDel?1:0)+'" onchange="_thrCount()" style="accent-color:var(--purple);width:14px;height:14px;cursor:pointer;flex-shrink:0;margin-right:4px">'
+      +'<input type="checkbox" class="thr-cb" data-path="'+escS(t.path)+'" data-name="'+escS(t.name)+'" data-candel="'+(t.canDel?1:0)+'" data-cat="'+escS(String(t.cat||'Autre'))+'" onchange="_thrCount()" style="accent-color:var(--purple);width:14px;height:14px;cursor:pointer;flex-shrink:0;margin-right:4px">'
       +'<span class="threat-badge" style="background:'+c+'22;color:'+c+'">'+l+'</span>'
       +'<span class="threat-cat-badge">'+t.cat+'</span>'
       +'<span class="threat-name" style="color:'+c+'">'+t.name+'</span>'
@@ -822,6 +826,8 @@ function _showRes(data){
 }
 async function runMalwareScan(){startFullScan('quick');}
 function _thrCbs(){return [...document.querySelectorAll('.thr-cb')].filter(c=>c.closest('.threat-card')&&c.closest('.threat-card').style.opacity!=='0');}
+function _thrSelCat(cat){const cbs=_thrCbs().filter(c=>!c.disabled&&c.dataset.cat===cat);const all=cbs.length&&cbs.every(c=>c.checked);cbs.forEach(c=>c.checked=!all);_thrCount();}
+function _thrRemoveCard(c){const card=c&&c.closest('.threat-card');if(!card)return;card.style.transition='.3s';card.style.opacity='0';setTimeout(()=>card.remove(),350);}
 function _thrAll(on){_thrCbs().forEach(c=>{if(!c.disabled)c.checked=on;});_thrCount();}
 function _thrCount(){const sel=_thrCbs().filter(c=>c.checked).length;const el=document.getElementById('thr-selcount');if(el)el.textContent=sel+' sélectionnée(s)';}
 async function _thrBulk(kind){
@@ -834,9 +840,23 @@ async function _thrBulk(kind){
     quar:'Les fichiers seront déplacés dans le coffre de quarantaine (restaurables depuis Paramètres).',
     del:'Les fichiers seront effacés sans retour possible. La quarantaine est plus sûre.'}[kind];
   showConfirm(label+' '+targets.length+' élément(s) ?',txt,async()=>{
+    if(kind==='ignore'){
+      loading(true,'Ignorer '+targets.length+' élément(s)...');
+      try{
+        const items=targets.map(c=>({path:c.dataset.path,name:c.dataset.name,cat:c.dataset.cat||''}));
+        const r=await API.post('/api/security/ignore/bulk',{items},60000);
+        if(r&&r.ok){targets.forEach(c=>{c.checked=false;c.disabled=true;_thrRemoveCard(c);});toast(targets.length+' élément(s) ignoré(s) : ils ne seront plus signalés','ok');addLog('Ignorer : '+targets.length+' élément(s)');}
+        else toast((r&&r.msg)||'Echec','err');
+      }catch(e){toast('Erreur','err');}
+      loading(false);
+      const all0=document.getElementById('thr-all');if(all0)all0.checked=false;
+      _thrCount();
+      return;
+    }
     let ok=0,ko=0,n=0;const noms=[];
     for(const c of targets){
       n++;loading(true,label+' '+n+'/'+targets.length+'...');
+      if(n>1&&_liteOn())await new Promise(r=>setTimeout(r,1500));
       const path=c.dataset.path,name=c.dataset.name;
       try{
         let r;
@@ -869,10 +889,11 @@ async function _qTh(btn,path,name){
 async function _iTh(btn,path,name){
   btn.disabled=true;
   try{
-    const r=await API.post('/api/security/ignore',{path,name},30000);
+    const cb=btn.closest('.threat-card')&&btn.closest('.threat-card').querySelector('.thr-cb');
+    const r=await API.post('/api/security/ignore/bulk',{items:[{path,name,cat:cb?cb.dataset.cat:''}]},30000);
     if(r&&r.ok){
-      toast('Ajoute aux exceptions','ok');
-      const c=btn.closest('.threat-card');if(c){c.style.opacity='.35';}
+      toast('Ignoré : ne sera plus signalé (réactivable dans Outils)','ok');
+      _thrRemoveCard(btn);setTimeout(_thrCount,400);
     } else { toast('Echec','err');btn.disabled=false; }
   }catch(e){toast('Erreur','err');btn.disabled=false;}
 }
@@ -910,8 +931,29 @@ async function quarAct(id,act){
   }catch(e){toast('Erreur','err');}
   loading(false);
 }
+/* Elements ignores (11/12/2026) : liste lisible, reactivation un par un ou en totalite. */
+async function loadIgnored(){
+  const el=document.getElementById('ign-list');if(!el)return;
+  try{
+    const d=await API.get('/api/security/ignore/list',20000);
+    const it=(d&&d.items)||[];
+    const cnt=document.getElementById('ign-count');if(cnt)cnt.textContent=it.length?('('+it.length+')'):'';
+    if(!it.length){el.innerHTML='<div style="color:var(--muted);font-size:12px;padding:8px 0">Aucun élément ignoré.</div>';return;}
+    el.innerHTML=it.map(i=>'<div class="st-row" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">'
+      +'<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(i.name||i.path||'?')+'</div>'
+      +'<div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(i.cat?esc(i.cat)+' · ':'')+esc(i.path||'')+(i.date?' · ignoré le '+esc(i.date):'')+'</div></div>'
+      +'<button class="btn-su btn-ghost" onclick="unIgnore(\''+escS(i.key)+'\')">Surveiller à nouveau</button></div>').join('');
+  }catch(e){el.innerHTML='<div style="color:var(--muted);font-size:12px">Liste indisponible.</div>';}
+}
+async function unIgnore(key){
+  try{const r=await API.post('/api/security/ignore/remove',{key},20000);toast((r&&r.ok)?'Sera de nouveau signalé à la prochaine analyse':'Echec',(r&&r.ok)?'ok':'err');}catch(e){toast('Erreur','err');}
+  loadIgnored();
+}
 async function clearWhitelist(){
-  try{await API.post('/api/security/ignore/clear',{},30000);toast('Exceptions effacees','ok');}catch(e){toast('Erreur','err');}
+  showConfirm('Surveiller à nouveau tous les éléments ignorés ?','Ils seront de nouveau signalés à la prochaine analyse.',async()=>{
+    try{await API.post('/api/security/ignore/clear',{},30000);toast('Tous les éléments sont de nouveau surveillés','ok');}catch(e){toast('Erreur','err');}
+    loadIgnored();
+  });
 }
 async function _oTh(btn,path){
   const orig=btn.innerHTML;btn.disabled=true;
@@ -1181,6 +1223,7 @@ async function deleteSelectedApps(){
       n++;
       loading(true,'Desinstallation '+n+'/'+items.length+' : '+a.name+' — si une fenêtre du logiciel s\'ouvre, validez-la');
       try{
+        if(n>1&&_liteOn()){ loading(true,'Pause pour laisser respirer le PC…'); await new Promise(r=>setTimeout(r,8000)); loading(true,'Desinstallation '+n+'/'+items.length+' : '+a.name); }
         const r=await API.post('/api/apps/uninstall2',{app:a,mode:'normal'},660000);
         if(r&&r.success){done++;faits.push(a.name);freed+=(a.sizeBytes||0);lines.push('OK : '+a.name+(a.sizeBytes?' ('+fmtBytes(a.sizeBytes)+')':''));}
         else if(r&&r.stillInstalled){lines.push('A verifier : '+a.name+' — la desinstallation n\'a pas ete confirmee (fenetre fermee ou annulee ?). Cliquez sur Actualiser pour verifier.');}
@@ -1417,22 +1460,8 @@ function updateSchedPreview(){
   const el=document.getElementById('sched-preview');if(!el)return;
   const t=document.getElementById('sched-time')?.value||'03:00';
   const[hh,mm]=t.split(':');const hf=hh+'h'+mm;
-  const map={remove:'',daily:'→ Tous les jours à '+hf,weekly:'→ Chaque lundi à '+hf,startup:'→ À chaque démarrage du PC'};
+  const map={remove:'',daily:'→ Tous les jours à '+hf,weekly:'→ Chaque lundi à '+hf,monthly:'→ Une fois par mois, quelques minutes après l’allumage du PC',startup:'→ À chaque démarrage du PC'};
   el.textContent=map[_schedMode]||'';
-}
-async function loadScheduleStatus(){
-  try{
-    const d=await API.get('/api/schedule');
-    if(d&&d.frequency&&d.frequency!=='none'){
-      _schedMode=d.frequency;
-      const b=document.getElementById('sched-'+d.frequency);
-      if(b){document.querySelectorAll('.sched-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');}
-      const tr=document.getElementById('sched-time-row');
-      if(tr)tr.style.display=(d.frequency==='daily'||d.frequency==='weekly')?'flex':'none';
-      if(d.time){const ti=document.getElementById('sched-time');if(ti)ti.value=d.time;}
-      updateSchedPreview();
-    }
-  }catch(e){}
 }
 async function applySchedule(){
   loading(true,'Sauvegarde...');
@@ -1824,81 +1853,6 @@ document.addEventListener('keydown',function(e){
 });
 
 
-/* ── COMPARATIF GRATUIT / PRO ────────────────────────────────────────────── */
-const PLAN_FREE=[
-  {t:'Analyse complète de l\u2019ordinateur',ok:1},
-  {t:'Nettoyage des fichiers inutiles et des caches',ok:1},
-  {t:'Optimisation mémoire, démarrage et effets visuels',ok:1},
-  {t:'Modes d\u2019alimentation (économie, équilibré, performances)',ok:1},
-  {t:'Désinstallation des logiciels',ok:1},
-  {t:'Détection des virus et logiciels espions',ok:1},
-  {t:'Suppression des menaces trouvées',ok:0},
-  {t:'Mise en quarantaine réversible',ok:0},
-  {t:'Nettoyage avancé et nettoyage du registre',ok:0},
-  {t:'Nettoyage automatique planifié',ok:0},
-  {t:'Assistance téléphonique prioritaire',ok:0}
-];
-const PLAN_PRO=[
-  {t:'Tout ce que contient la version gratuite',hot:0},
-  {t:'Supprime réellement les menaces détectées',hot:1},
-  {t:'Quarantaine réversible : zéro risque de fausse alerte',hot:1},
-  {t:'Nettoyage avancé + registre : les Go que le gratuit laisse',hot:1},
-  {t:'Nettoyage automatique planifié, PC propre sans y penser',hot:1},
-  {t:'Assistance téléphonique prioritaire au '+EDITEUR.tel,hot:1},
-  {t:'Mises à jour incluses',hot:0},
-  {t:EDITEUR.dureePro,hot:0}
-];
-function renderPlanCompare(){
-  const el=document.getElementById('plan-compare');
-  if(!el)return;
-  const P=_edPrix();
-  const freeCur=_isPro?'':'<span class="cmp-badge-cur">Votre version</span>';
-  const proCur =_isPro?'<span class="cmp-badge-cur">Votre version</span>':'';
-  let h='<div class="cmp-wrap">';
-
-  h+='<div class="cmp-col">'
-    +'<div class="cmp-head">Gratuit'+freeCur+'</div>'
-    +'<div class="cmp-sub">Pour voir ce qui ne va pas sur votre PC et faire le ménage de base.</div>'
-    +'<div class="cmp-price" style="color:var(--dim)">0 €<small>Sans limite de durée, sans publicité</small></div>'
-    +'<ul class="cmp-list">'
-    + PLAN_FREE.map(function(f){
-        return '<li class="cmp-li'+(f.ok?'':' no')+'"><span class="ic">'+(f.ok?'✅':'🔒')+'</span><span>'+f.t+'</span></li>';
-      }).join('')
-    +'</ul>'
-    + (_isPro
-        ? '<button class="cmp-cta ghost" onclick="revokeLicense()">Revenir à la version gratuite</button>'
-        : '<button class="cmp-cta ghost" style="cursor:default" disabled>Version actuellement utilisée</button>')
-    +'</div>';
-
-  h+='<div class="cmp-col pro">'
-    +'<div class="cmp-ribbon">Recommandé</div>'
-    +'<div class="cmp-head">⭐ Premium'+proCur+'</div>'
-    +'<div class="cmp-sub">Pour qu\u2019OptiPC répare vraiment, tout seul, et que quelqu\u2019un décroche quand vous appelez.</div>'
-    + (P ? '<div class="cmp-price">'+P+'<small>Paiement unique &middot; '+EDITEUR.dureePro+'</small></div>'
-         : '<div class="cmp-price" style="font-size:17px;line-height:1.35">Tarif au '+EDITEUR.tel+'<small>'+EDITEUR.dureePro+'</small></div>')
-    +'<ul class="cmp-list">'
-    + PLAN_PRO.map(function(f){
-        return '<li class="cmp-li'+(f.hot?' hot':'')+'"><span class="ic">'+(f.hot?'⭐':'✅')+'</span><span>'+f.t+'</span></li>';
-      }).join('')
-    +'</ul>'
-    + (_isPro
-        ? '<button class="cmp-cta buy" style="cursor:default" disabled>✅ Version Premium active</button>'
-        : '<button class="cmp-cta buy" onclick="openBuyPage()">S\u2019abonner à la version Premium</button>'
-          +'<button class="cmp-cta ghost" style="margin-top:8px" onclick="goActivate()">J\u2019ai déjà une clé</button>')
-    +'<div class="cmp-foot">'+(_isPro?'Merci de votre confiance.':'Une question avant d\u2019acheter ? Appelez le <strong style="color:var(--dim)">'+EDITEUR.tel+'</strong>, un technicien répond en français.')+'</div>'
-    +'</div>';
-
-  h+='</div>';
-  el.innerHTML=h;
-
-  const ab=document.getElementById('about-editeur');
-  if(ab){
-    ab.innerHTML='Édité par <strong style="color:var(--dim)">'+EDITEUR.societe+'</strong><br>'
-      +(EDITEUR.licence ? ('Licence commerciale n° '+EDITEUR.licence+(EDITEUR.autorite?(' — '+EDITEUR.autorite):'')+'<br>') : '')
-      +(_edAdresse() ? (_edAdresse()+'<br>') : '')
-      +'© 2026 '+EDITEUR.societe+' — marque '+EDITEUR.marque;
-  }
-}
 function goActivate(){
   showSec('params',document.querySelector('[data-sec=params]'));
   const k=document.getElementById('lic-key');
@@ -2231,19 +2185,31 @@ const PERF_FAST_MS=5000, PERF_SLOW_MS=120000, PERF_FAST_WINDOW_MS=120000;
 window._perfFastSince=Date.now();
 function _perfDelay(){
   if(document.hidden)return 30000;
-  return (Date.now()-window._perfFastSince<PERF_FAST_WINDOW_MS)?PERF_FAST_MS:PERF_SLOW_MS;
+  const k=_liteOn()?3:1;   // PC leger : graphiques 3 fois moins souvent
+  return ((Date.now()-window._perfFastSince<PERF_FAST_WINDOW_MS)?PERF_FAST_MS:PERF_SLOW_MS)*k;
 }
-/* PC modeste (4 coeurs ou moins, ou 4 Go de memoire ou moins) : animations,
-   flous et ombres coupes. C'est le navigateur qui dessine l'interface, et ces
-   effets tournent en continu sur le processeur quand il n'y a pas de carte
-   graphique dediee. */
-(function(){
+/* Mode PC leger (11/12/2026) : decide par OptiPC.exe (memoire, coeurs, surveillance)
+   et reglable dans Parametres. Actif : animations, flous et ombres coupes, graphiques
+   rafraichis moins souvent, pauses entre les suppressions en serie. */
+window._lite=false;
+function _liteOn(){ return !!window._lite; }
+async function loadLightMode(){
   try{
-    const lite=(navigator.hardwareConcurrency||8)<=4||((navigator.deviceMemory||8)<=4);
-    const apply=()=>{ if(document.body)document.body.classList.toggle('opti-lite',lite); };
-    if(document.body)apply(); else document.addEventListener('DOMContentLoaded',apply);
+    const d=await API.get('/api/lightmode',10000);
+    window._lite=!!(d&&d.active);
+    if(document.body)document.body.classList.toggle('opti-lite',window._lite);
+    document.querySelectorAll('.lite-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===((d&&d.mode)||'auto')));
+    const st=document.getElementById('lite-state');
+    if(st)st.textContent=d?(d.active?('Actif · '+(d.reason||'')):'Inactif · '+d.ramGb+' Go de mémoire, '+d.cores+' cœurs'):'';
   }catch(e){}
-})();
+}
+async function setLightMode(mode){
+  try{ await API.post('/api/lightmode',{mode},10000); }catch(e){}
+  await loadLightMode();
+  toast(window._lite?'Mode PC léger activé : OptiPC ménage votre ordinateur':'Mode PC léger désactivé','ok');
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadLightMode); else loadLightMode();
+setInterval(()=>{ if(!document.hidden)loadLightMode(); },300000);
 function _schedPerf(){
   clearTimeout(window._perfT);
   window._perfT=setTimeout(()=>{ if(document.hidden){ _schedPerf(); } else { pollPerf(); } }, _perfDelay());
@@ -2312,8 +2278,8 @@ async function stopScan(){
   try{ await API.post('/api/scanner/stop',{},15000); }catch(e){}
 }
 let _notifPro=true;
-let _settings={notifPro:true,notifClean:true,notifScan:true,notifStartup:true,notifThreat:true,sounds:true,openAtStartup:true};
-const NOTIF_TOGGLES={notifPro:'tog-notif-pro',notifClean:'tog-notif-clean',notifScan:'tog-notif-scan',notifThreat:'tog-notif-threat',notifStartup:'tog-notif-startup',sounds:'tog-sounds',openAtStartup:'tog-open-startup'};
+let _settings={notifPro:true,notifClean:true,notifScan:true,notifLogon:false,notifThreat:true,sounds:true,openAtLogon:false};
+const NOTIF_TOGGLES={notifPro:'tog-notif-pro',notifClean:'tog-notif-clean',notifScan:'tog-notif-scan',notifThreat:'tog-notif-threat',notifLogon:'tog-notif-startup',sounds:'tog-sounds',openAtLogon:'tog-open-startup'};
 function notifOn(k){ return _settings[k]!==false; }
 async function loadNotifSetting(){
   try{
@@ -2333,7 +2299,7 @@ async function setNotif(key,checked){
   if(key==='sounds')_soundEnabled=checked;
   const body={}; body[key]=checked;
   try{ await API.post('/api/settings',body,15000); }catch(e){}
-  if(key==='openAtStartup'){
+  if(key==='openAtLogon'){
     toast(checked?'OptiPC s\'ouvrira au démarrage de Windows':'OptiPC démarrera discrètement près de l\'horloge','ok');
   } else if(key==='sounds'){
     toast(checked?'Sons activés':'Sons désactivés','ok');

@@ -53,7 +53,7 @@
   <div style="display:none"><span id="sb-disk-txt"></span><span id="sb-net-txt"></span><span id="sb-self-txt"></span></div>
   <div class="sb-prem shine" id="sb-prem">
     <div class="sb-prem-t"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span id="sb-prem-title">OptiPC Premium</span></div>
-    <div class="sb-prem-d" id="sb-prem-desc">Nettoyage automatique chaque semaine, mises à jour des logiciels, aucune limite.</div>
+    <div class="sb-prem-d" id="sb-prem-desc">Nettoyage automatique chaque mois, mises à jour des logiciels, aucune limite.</div>
     <div class="sb-prem-price" id="sb-prem-price"><b>49,90 €</b><span>/ an</span></div>
     <button class="btn-activate" id="btn-activate-pro" onclick="openPremium()">Passer en Premium</button>
   </div>
@@ -143,7 +143,7 @@
       </div>
       <div class="promo shine" id="prem-banner">
         <span class="promo-tag">⭐ OptiPC Premium</span>
-        <div class="promo-t">Laissez OptiPC s'occuper de tout, chaque semaine.</div>
+        <div class="promo-t">Laissez OptiPC s'occuper de tout, chaque mois.</div>
         <div class="promo-d">Nettoyage automatique, mises à jour des logiciels, doublons et gros fichiers sans limite.</div>
         <div class="promo-p"><b>49,90 €</b> / an</div>
         <button type="button" class="btn-big" style="min-height:48px;font-size:16px" onclick="openPremium()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>Passer en Premium</button>
@@ -404,7 +404,7 @@
       <button class="tool-btn" onclick="doRepair('winsxs_analyze',this)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><div><div class="prot2-rbtn-title">Mesurer les anciennes mises à jour</div><div class="prot2-rbtn-sub">Calcule la place occupée par les mises à jour remplacées (2 à 3 min)</div></div></button>
       <button class="tool-btn" onclick="doWinsxsClean(this)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg><div><div class="prot2-rbtn-title">Supprimer les anciennes mises à jour</div><div class="prot2-rbtn-sub">Libère souvent plusieurs centaines de Mo (irréversible)</div></div></button>
       <button class="tool-btn" onclick="cleanWinOld()"><svg viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><div><div class="prot2-rbtn-title">Windows.old <span class="prem-badge">Premium</span></div><div class="prot2-rbtn-sub" id="winold-sub">Ancienne version de Windows, souvent 15 à 25 Go. Retour arrière impossible ensuite.</div></div></button>
-      <button class="tool-btn" onclick="goSec('params');setTimeout(()=>{const c=document.getElementById('card-sched');if(c)c.scrollIntoView({behavior:'smooth'})},120)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc-text)" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><div><div class="prot2-rbtn-title">Réparations automatiques <span class="prem-badge">Premium</span></div><div class="prot2-rbtn-sub">OptiPC nettoie tout seul chaque jour ou chaque semaine</div></div></button>
+      <button class="tool-btn" onclick="goSec('params');setTimeout(()=>{const c=document.getElementById('card-sched');if(c)c.scrollIntoView({behavior:'smooth'})},120)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc-text)" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><div><div class="prot2-rbtn-title">Réparations automatiques <span class="prem-badge">Premium</span></div><div class="prot2-rbtn-sub">OptiPC nettoie tout seul, chaque mois par défaut</div></div></button>
       <button class="tool-btn" onclick="makeReport()"><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc-text)" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><div><div class="prot2-rbtn-title">Rapport technicien (PDF) <span class="prem-badge">Premium</span></div><div class="prot2-rbtn-sub">État complet du PC, à envoyer à votre technicien SecureeTech</div></div></button>
     </div>
   </div>
@@ -422,8 +422,9 @@
   </details>
   <div class="grid2">
     <div class="card"><div class="flex-b mb8"><div class="card-title" style="margin:0">Points de restauration</div><div class="row"><button class="btn-su btn-ghost" onclick="openRestore()">Revenir en arrière…</button><button class="btn-su btn-primary" onclick="createRestorePoint()">Créer</button></div></div><div class="card-sub">Une photo de Windows à laquelle on peut revenir si un réglage pose problème.</div><div id="rp-list"></div></div>
-    <div class="card"><div class="flex-b mb8"><div class="card-title" style="margin:0">Coffre de quarantaine</div><div class="row"><button class="btn-su btn-ghost" onclick="loadQuarantine()">↻</button><button class="btn-su btn-ghost" onclick="clearWhitelist()">Vider les exceptions</button></div></div><div class="card-sub">Fichiers isolés par l'analyse. Ils peuvent être restaurés à tout moment en cas de fausse alerte.</div><div id="quar-list" style="max-height:260px;overflow-y:auto"></div></div>
+    <div class="card"><div class="flex-b mb8"><div class="card-title" style="margin:0">Coffre de quarantaine</div><div class="row"><button class="btn-su btn-ghost" onclick="loadQuarantine()">↻</button></div></div><div class="card-sub">Fichiers isolés par l'analyse. Ils peuvent être restaurés à tout moment en cas de fausse alerte.</div><div id="quar-list" style="max-height:260px;overflow-y:auto"></div></div>
   </div>
+  <div class="card"><div class="flex-b mb8"><div class="card-title" style="margin:0">Éléments ignorés <span id="ign-count" style="color:var(--muted);font-weight:500"></span></div><div class="row"><button class="btn-su btn-ghost" onclick="loadIgnored()">↻</button><button class="btn-su btn-ghost" onclick="clearWhitelist()">Tout surveiller à nouveau</button></div></div><div class="card-sub">Éléments que vous avez choisi d’ignorer : ils ne sont plus signalés lors des analyses.</div><div id="ign-list" style="max-height:260px;overflow-y:auto"></div></div>
   <div class="card"><div class="flex-b mb8"><div class="card-title" style="margin:0">Registre Windows</div><div class="row"><button class="btn-su btn-ghost" onclick="doRegScan()">Analyser</button><button class="btn-su btn-red" id="btn-clean-reg" onclick="ifPro(doRegClean,'Le nettoyage du registre est réservé à la version Premium.')" disabled>Nettoyer · Premium</button></div></div><div class="card-sub">Traces laissées par des logiciels désinstallés : programmes fantômes, démarrage, fichiers partagés, pare-feu, polices… Seules les entrées qui pointent vers un fichier disparu sont proposées, et une sauvegarde est créée avant tout nettoyage.</div><div id="reg-result" style="max-height:260px;overflow-y:auto;font-size:13px;color:var(--dim)">Cliquez sur Analyser.</div></div>
 </div></section>
 
@@ -443,8 +444,9 @@
       <div class="setting-row"><div><div class="t">Fin de nettoyage</div><div class="d">Message indiquant l'espace libéré</div></div><label class="tog-mini"><input type="checkbox" id="tog-notif-clean" checked onchange="setNotif('notifClean',this.checked)"><span class="tog-mini-sl"></span></label></div>
       <div class="setting-row"><div><div class="t">Fin d'analyse antivirus</div><div class="d">Résultat affiché à la fin d'une analyse</div></div><label class="tog-mini"><input type="checkbox" id="tog-notif-scan" checked onchange="setNotif('notifScan',this.checked)"><span class="tog-mini-sl"></span></label></div>
       <div class="setting-row"><div><div class="t">Alertes de menace</div><div class="d">Avertissement si un virus ou un logiciel espion est trouvé</div></div><label class="tog-mini"><input type="checkbox" id="tog-notif-threat" checked onchange="setNotif('notifThreat',this.checked)"><span class="tog-mini-sl"></span></label></div>
-      <div class="setting-row"><div><div class="t">Message au démarrage de Windows</div><div class="d">Bulle « OptiPC veille sur votre PC » près de l'horloge</div></div><label class="tog-mini"><input type="checkbox" id="tog-notif-startup" checked onchange="setNotif('notifStartup',this.checked)"><span class="tog-mini-sl"></span></label></div>
-      <div class="setting-row"><div><div class="t">Ouvrir la fenêtre au démarrage</div><div class="d">Désactivé : OptiPC reste actif près de l'horloge</div></div><label class="tog-mini"><input type="checkbox" id="tog-open-startup" checked onchange="setNotif('openAtStartup',this.checked)"><span class="tog-mini-sl"></span></label></div>
+      <div class="setting-row"><div><div class="t">Message au démarrage de Windows</div><div class="d">Bulle « OptiPC veille sur votre PC » près de l'horloge</div></div><label class="tog-mini"><input type="checkbox" id="tog-notif-startup" onchange="setNotif('notifLogon',this.checked)"><span class="tog-mini-sl"></span></label></div>
+      <div class="setting-row"><div><div class="t">Mode PC léger</div><div class="d">OptiPC se fait discret sur les ordinateurs modestes pour ne jamais les ralentir · <span id="lite-state"></span></div></div><div style="display:flex;gap:4px;flex-shrink:0"><button class="sched-btn lite-btn" data-mode="auto" onclick="setLightMode('auto')">Auto</button><button class="sched-btn lite-btn" data-mode="on" onclick="setLightMode('on')">Toujours</button><button class="sched-btn lite-btn" data-mode="off" onclick="setLightMode('off')">Jamais</button></div></div>
+      <div class="setting-row"><div><div class="t">Ouvrir la fenêtre au démarrage</div><div class="d">Désactivé : OptiPC reste actif près de l'horloge</div></div><label class="tog-mini"><input type="checkbox" id="tog-open-startup" onchange="setNotif('openAtLogon',this.checked)"><span class="tog-mini-sl"></span></label></div>
     </div>
   </div>
   <div class="card" id="card-compare"><div class="card-title">Version gratuite ou Premium ?</div><div class="card-sub">OptiPC reste gratuit aussi longtemps que vous le souhaitez. Premium sert à <b>agir</b> sur ce que la version gratuite se contente de détecter.</div><div id="plan-compare"></div></div>
@@ -472,6 +474,7 @@
         <button class="sched-btn active" id="sched-remove" onclick="setSchedMode('remove',this)">Désactivé</button>
         <button class="sched-btn" id="sched-daily" onclick="setSchedMode('daily',this)">Chaque jour</button>
         <button class="sched-btn" id="sched-weekly" onclick="setSchedMode('weekly',this)">Chaque semaine</button>
+        <button class="sched-btn" id="sched-monthly" onclick="setSchedMode('monthly',this)">Chaque mois</button>
         <button class="sched-btn" id="sched-startup" onclick="setSchedMode('startup',this)">Au démarrage</button>
       </div>
       <div id="sched-time-row" class="note acc" style="display:none;align-items:center;gap:10px;margin-bottom:12px"><span style="font-weight:600">Heure :</span><input type="time" id="sched-time" value="03:00" oninput="updateSchedPreview()" class="inp" style="width:130px;font-weight:700"></div>

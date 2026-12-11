@@ -351,6 +351,50 @@ function Toggle-StartupItem($name,$regPath,$enable){
     }
 }
 
+# Retire DEFINITIVEMENT un programme du demarrage (11/12/2026) : l'entree est
+# effacee (registre Run, StartupApproved ou raccourci du dossier Demarrage),
+# le programme lui-meme reste installe. Une copie est gardee dans
+# %LOCALAPPDATA%\OptiPC\demarrage-retires.json par securite.
+function Remove-StartupItem($name,$regPath,$command){
+    try{
+        $nm = [string]$name; $rp = [string]$regPath
+        if(-not $nm){ return @{ok=$false;msg='Element inconnu'} }
+        if($nm -match '^(?i)OptiPC'){ return @{ok=$false;msg='OptiPC a besoin de demarrer pour le nettoyage automatique'} }
+        $saved = $null
+        if($rp -eq 'Startup Folder'){
+            $lnk = [string]$command
+            $dir = [IO.Path]::GetFullPath("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup")
+            if(-not $lnk -or -not (Test-Path -LiteralPath $lnk) -or -not ([IO.Path]::GetFullPath($lnk)).StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)){
+                return @{ok=$false;msg='Raccourci introuvable'}
+            }
+            $saved = @{ type='lnk'; path=$lnk; data=[Convert]::ToBase64String([IO.File]::ReadAllBytes($lnk)) }
+            Remove-Item -LiteralPath $lnk -Force -EA Stop
+        } elseif($rp -match '\\CurrentVersion\\Run$'){
+            $v = $null; try{ $v = (Get-ItemProperty -Path $rp -Name $nm -EA Stop).$nm }catch{}
+            $saved = @{ type='reg'; path=$rp; value=[string]$v }
+            Remove-ItemProperty -Path $rp -Name $nm -Force -EA Stop
+        } elseif($rp -notmatch '\\StartupApproved\\Run(32)?$'){
+            return @{ok=$false;msg='Emplacement non pris en charge'}
+        }
+        # Nettoie aussi l'etat « active/desactive » de Windows pour ce nom (meme ruche).
+        $hive = if($rp -match '^HKLM'){ 'HKLM:\SOFTWARE' } else { 'HKCU:\Software' }
+        $aps = @("$hive\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run","$hive\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32","$hive\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder")
+        if($rp -match 'WOW6432'){ $aps += 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' }
+        if($rp -eq 'Startup Folder'){ $nmAp = [IO.Path]::GetFileName([string]$command) } else { $nmAp = $nm }
+        foreach($ap in $aps){ try{ if(Test-Path $ap){ Remove-ItemProperty -Path $ap -Name $nmAp -Force -EA SilentlyContinue } }catch{} }
+        if($saved){
+            try{
+                $f = "$env:LOCALAPPDATA\OptiPC\demarrage-retires.json"
+                $l = @(); if(Test-Path $f){ try{ $l = @(ConvertFrom-Json ([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)) | ForEach-Object { $_ }) }catch{} }
+                $saved.name = $nm; $saved.date = (Get-Date -Format 'dd/MM/yyyy HH:mm')
+                $l = @($l | Select-Object -Last 99) + @($saved)
+                [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject @($l) -Depth 4 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+            }catch{}
+        }
+        @{ok=$true;success=$true;msg="$nm retire du demarrage"}
+    }catch{ @{ok=$false;success=$false;msg=$_.Exception.Message} }
+}
+
 function Get-Apps {
     $paths = @(
         "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
@@ -1155,10 +1199,14 @@ function Set-CleaningSchedule($frequency, $time) {
     $cfgDir  = "$env:LOCALAPPDATA\OptiPC"
     $cfgFile = "$cfgDir\schedule.json"
     if(-not(Test-Path $cfgDir)){ [System.IO.Directory]::CreateDirectory($cfgDir) | Out-Null }
+    $offFile = "$cfgDir\schedule-off.txt"
     if($frequency -eq "remove"){
         Remove-Item $cfgFile -Force -EA SilentlyContinue
+        # Le client a desactive lui-meme : le mensuel par defaut ne sera plus reactive.
+        try{ [IO.File]::WriteAllText($offFile, (Get-Date -Format 'yyyy-MM-dd'), [Text.Encoding]::UTF8) }catch{}
         return @{success=$true;message="Planification supprimee"}
     }
+    Remove-Item $offFile -Force -EA SilentlyContinue
     $st = if($time -and $time -match "^\d{2}:\d{2}$"){ $time } else { "03:00" }
     $cfg = @{frequency=$frequency;time=$st;lastRun=""} | ConvertTo-Json
     [IO.File]::WriteAllText($cfgFile, $cfg, [Text.Encoding]::UTF8)
@@ -2071,6 +2119,8 @@ function Invoke-ScanPhase([int]$ph){
                 $fi += 4
                 foreach($ex in @($pref.ExclusionPath)){
                     if(-not $ex){ continue }
+                    # Les antivirus installes ajoutent eux-memes leurs propres dossiers en exclusion : normal, jamais signale.
+                    if($ex -match (Get-OptiSecVendorRx)){ continue }
                     if($ex -match '(?i)^[a-z]:\\?$' -or $ex -match '(?i)\\(users|windows|temp|appdata|downloads)\\?$' -or $ex -match '(?i)^[a-z]:\\users\\?$'){
                         ThrAdd 'Securite' 'critical' "Exclusion antivirus dangereuse : $ex" $ex 'Un dossier entier est exclu de l analyse antivirus - technique frequemment utilisee par les virus pour se cacher' 
                     } else {
@@ -3115,6 +3165,26 @@ function Test-IsProtectedWindowsApp($name,$publisher){
 #   'oem'       = logiciel preinstalle par le fabricant, generalement inutile
 #                 -> affiche avec un badge FABRICANT
 #   ''          = logiciel normal
+# Editeurs de securite : leurs dossiers ne sont jamais signales et leurs
+# logiciels ne sont jamais classes « Fabricant » (11/12/2026).
+# Agent « Assistance SecureeTech » (MeshCentral) : reconnu seulement s'il est
+# rattache a NOTRE serveur (adresse inscrite a la fin du fichier). Un agent
+# MeshCentral d'un autre serveur (arnaqueur) reste signale.
+function Test-IsSecureeTechAgent($fp){
+    try{
+        if([IO.Path]::GetFileName([string]$fp) -notmatch '(?i)^meshagent.*\.exe$'){ return $false }
+        $fs = [IO.File]::Open($fp,'Open','Read','ReadWrite')
+        try{
+            $n = [int][Math]::Min($fs.Length, 262144)
+            [void]$fs.Seek(-$n, 'End')
+            $buf = New-Object byte[] $n
+            [void]$fs.Read($buf, 0, $n)
+        } finally { $fs.Close() }
+        $txt = [Text.Encoding]::ASCII.GetString($buf)
+        return ($txt -match '(?i)wss://remote\.secureetech\.com')
+    }catch{ return $false }
+}
+function Get-OptiSecVendorRx { '(?i)\\(Kaspersky Lab|Kaspersky|AVAST Software|Avast|AVG|Avira|ESET|Bitdefender|McAfee|Norton|NortonLifeLock|Gen Digital|Symantec|Panda Security|WatchGuard|Malwarebytes|Sophos|Trend Micro|F-Secure|G DATA|TotalAV|Webroot|Emsisoft)\\' }
 function Get-OptiAppKind($name,$publisher,$tech){
     $n = [string]$name; $p = [string]$publisher; $t = [string]$tech
     $all = "$n|$t"
@@ -3130,8 +3200,8 @@ function Get-OptiAppKind($name,$publisher,$tech){
     if($all -match $hw){ return 'essential' }
 
     # --- Logiciels preinstalles par le fabricant (supprimables) ---
-    if($all -match '(?i)(^|\b)(HP |HP$|Hewlett|Lenovo|Dell|ASUS|Acer|MSI |Samsung|Toshiba|Dynabook|Huawei|Medion|McAfee|Norton|WildTangent|Booking\.com|ExpressVPN|Dropbox (promotion|offre)|AD2F1837|E046963F|DellInc|B9ECED6F|AcerIncorporated|SAMSUNGELECTRONICS)'){ return 'oem' }
-    if($p -match '(?i)^(HP Inc|Hewlett|Lenovo|Dell|ASUSTeK|Acer|Samsung|Toshiba|Huawei|McAfee|NortonLifeLock|Gen Digital)'){ return 'oem' }
+    if($all -match '(?i)(^|\b)(HP |HP$|Hewlett|Lenovo|Dell|ASUS|Acer|MSI |Samsung|Toshiba|Dynabook|Huawei|Medion|WildTangent|Booking\.com|ExpressVPN|Dropbox (promotion|offre)|AD2F1837|E046963F|DellInc|B9ECED6F|AcerIncorporated|SAMSUNGELECTRONICS)'){ return 'oem' }
+    if($p -match '(?i)^(HP Inc|Hewlett|Lenovo|Dell|ASUSTeK|Acer|Samsung|Toshiba|Huawei)'){ return 'oem' }
     ''
 }
 
@@ -3797,10 +3867,52 @@ function Remove-QuarItem($id){
         @{ok=$true;msg='Supprime definitivement'}
     }catch{ @{ok=$false;msg=$_.Exception.Message} }
 }
+# Liste blanche (elements ignores) - corrige le 11/12/2026.
+# Avant : sous Windows PowerShell 5.1, @(... | ConvertFrom-Json) renvoyait le
+# tableau entier comme UN SEUL element ; a chaque nouvel « Ignorer », les
+# anciennes exceptions etaient imbriquees puis ecrasees, et revenaient a
+# l'analyse suivante. On aplatit desormais tout (y compris les fichiers deja
+# abimes chez les clients) et on ecrit toujours un vrai tableau JSON.
+function Get-OptiWhiteListFile { "$env:LOCALAPPDATA\OptiPC\whitelist.json" }
+function Get-OptiWhiteListInfoFile { "$env:LOCALAPPDATA\OptiPC\whitelist-info.json" }
+function Add-OptiFlatString($o,$acc){
+    if($null -eq $o){ return }
+    if($o -is [string]){ $v = $o.Trim(); if($v -and $v -ne 'System.Object[]' -and -not $acc.Contains($v)){ [void]$acc.Add($v) }; return }
+    if($o -is [System.Collections.IEnumerable]){ foreach($x in $o){ Add-OptiFlatString $x $acc }; return }
+    Add-OptiFlatString ([string]$o) $acc
+}
 function Get-WhiteList {
-    $f = "$env:LOCALAPPDATA\OptiPC\whitelist.json"
+    $f = Get-OptiWhiteListFile
     if(-not(Test-Path $f)){ return @() }
-    try{ @([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8) | ConvertFrom-Json) }catch{ @() }
+    $acc = New-Object 'System.Collections.Generic.List[string]'
+    try{ $o = ConvertFrom-Json ([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)); Add-OptiFlatString $o $acc }catch{}
+    return $acc.ToArray()
+}
+function Save-WhiteList($list){
+    $f = Get-OptiWhiteListFile
+    $d = Split-Path $f -Parent
+    if(-not(Test-Path $d)){ [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+    $acc = New-Object 'System.Collections.Generic.List[string]'
+    Add-OptiFlatString $list $acc
+    $json = if($acc.Count){ ConvertTo-Json -InputObject ([string[]]$acc.ToArray()) -Compress } else { '[]' }
+    [IO.File]::WriteAllText($f, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
+# Libelles lisibles (nom, chemin, categorie, date) pour la liste « Elements ignores ».
+function Get-WhiteListInfo {
+    $f = Get-OptiWhiteListInfoFile
+    $h = @{}
+    if(-not(Test-Path $f)){ return $h }
+    try{
+        $o = ConvertFrom-Json ([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8))
+        foreach($p in $o.PSObject.Properties){ $h[$p.Name] = $p.Value }
+    }catch{}
+    $h
+}
+function Save-WhiteListInfo($h){
+    try{
+        $json = ConvertTo-Json -InputObject $h -Depth 4 -Compress
+        [IO.File]::WriteAllText((Get-OptiWhiteListInfoFile), $json, (New-Object System.Text.UTF8Encoding($false)))
+    }catch{}
 }
 # Une menace ignoree est memorisee par son identite exacte (nom + chemin) :
 # elle ne reapparait plus, mais une NOUVELLE menace au meme endroit sera signalee.
@@ -3822,16 +3934,59 @@ function Get-OptiThreatScore($list){
     foreach($t in @($list)){ $score -= switch([string]$t.sev){ 'critical'{18} 'high'{9} 'medium'{4} 'low'{1} default{3} } }
     [Math]::Max(0,[Math]::Min(100,$score))
 }
-function Add-WhiteList($path,$name){
-    $f = "$env:LOCALAPPDATA\OptiPC\whitelist.json"
-    $d = Split-Path $f -Parent
-    if(-not(Test-Path $d)){ [System.IO.Directory]::CreateDirectory($d) | Out-Null }
-    $l = @(Get-WhiteList)
-    $entry = if($name){ Get-OptiThreatKey $name $path } else { [string]$path }
-    if($l -notcontains $entry){ $l += $entry }
-    try{ (@($l) | ConvertTo-Json) | Out-File $f -Encoding UTF8 -Force; @{ok=$true;msg='Ajoute aux exceptions'} }catch{ @{ok=$false;msg=$_.Exception.Message} }
+function Add-WhiteList($path,$name){ Add-WhiteListMany @(@{path=$path;name=$name}) }
+# Ignore plusieurs elements en une seule ecriture (« Ignorer la selection » / un groupe entier).
+function Add-WhiteListMany($items){
+    try{
+        $l = New-Object 'System.Collections.Generic.List[string]'
+        foreach($w in @(Get-WhiteList)){ [void]$l.Add($w) }
+        $info = Get-WhiteListInfo
+        $n = 0
+        foreach($it in @($items)){
+            if(-not $it){ continue }
+            $p = [string]$it.path; $nm = [string]$it.name
+            if(-not $p -and -not $nm){ continue }
+            $entry = if($nm){ Get-OptiThreatKey $nm $p } else { $p.Trim() }
+            if(-not $l.Contains($entry)){ [void]$l.Add($entry) }
+            $info[$entry] = @{ name = $nm; path = $p; cat = [string]$it.cat; date = (Get-Date -Format 'dd/MM/yyyy') }
+            $n++
+        }
+        Save-WhiteList $l
+        Save-WhiteListInfo $info
+        @{ok=$true;count=$n;msg='Ajoute aux exceptions'}
+    }catch{ @{ok=$false;msg=$_.Exception.Message} }
 }
-function Clear-WhiteList { try{ Remove-Item "$env:LOCALAPPDATA\OptiPC\whitelist.json" -Force -EA SilentlyContinue; @{ok=$true} }catch{ @{ok=$false} } }
+function Get-WhiteListItems {
+    $info = Get-WhiteListInfo
+    $out = @()
+    foreach($w in @(Get-WhiteList)){
+        $i = $info[$w]
+        if($i){ $out += @{ key=$w; name=[string]$i.name; path=[string]$i.path; cat=[string]$i.cat; date=[string]$i.date } }
+        else{
+            # Anciennes exceptions sans libelle : on retrouve le nom et le chemin dans la cle.
+            $nm = ''; $p = $w
+            if($w.StartsWith('ID::')){ $parts = $w.Substring(4) -split '\|\|',2; $nm = $parts[0]; $p = if($parts.Count -gt 1){ $parts[1] }else{ '' } }
+            $out += @{ key=$w; name=$nm; path=$p; cat=''; date='' }
+        }
+    }
+    @{ ok=$true; items=@($out) }
+}
+function Remove-WhiteListEntry($key){
+    try{
+        $k = [string]$key
+        $l = @(Get-WhiteList | Where-Object { $_ -ne $k })
+        Save-WhiteList $l
+        $info = Get-WhiteListInfo; if($info.ContainsKey($k)){ $info.Remove($k) }; Save-WhiteListInfo $info
+        @{ok=$true;msg='Element de nouveau surveille'}
+    }catch{ @{ok=$false;msg=$_.Exception.Message} }
+}
+function Clear-WhiteList {
+    try{
+        Remove-Item (Get-OptiWhiteListFile) -Force -EA SilentlyContinue
+        Remove-Item (Get-OptiWhiteListInfoFile) -Force -EA SilentlyContinue
+        @{ok=$true}
+    }catch{ @{ok=$false} }
+}
 
 function Get-SigInfo($p){
     try{
@@ -3939,6 +4094,7 @@ function Invoke-DeepFolderScan($roots,$maxFiles,$depth,$maxSig,$label){
         }
         if(Test-TrustedVendor $fp){ continue }
         if(Test-IsOptiPCInstaller $f.Name){ continue }
+        if(Test-IsSecureeTechAgent $fp){ continue }
         $ent = Get-FileEntropy $fp
         $inRisk = $fp -match '\\AppData\\|\\Temp\\|\\Downloads\\|\\Users\\Public\\|\\ProgramData\\'
         if($ent -ge 7.2 -and $inRisk){
@@ -4090,7 +4246,7 @@ function Test-UnderSelfDir($path){
 }
 
 function Get-SettingsFile { "$env:LOCALAPPDATA\OptiPC\settings.json" }
-function Get-SettingsKeys { @('notifPro','notifClean','notifScan','notifStartup','notifThreat','sounds','openAtStartup') }
+function Get-SettingsKeys { @('notifPro','notifClean','notifScan','notifLogon','notifThreat','sounds','openAtLogon') }
 function Get-ConsentFile { "$env:LOCALAPPDATA\OptiPC\consent.json" }
 function Get-ConsentStatus {
     $f = Get-ConsentFile
@@ -4495,7 +4651,7 @@ function Install-OptiPCUpdate($url, $expectedSha) {
 }
 
 function Get-OptiSettings {
-    $def = @{notifPro=$true;notifClean=$true;notifScan=$true;notifStartup=$true;notifThreat=$true;sounds=$true;openAtStartup=$true}
+    $def = @{notifPro=$true;notifClean=$true;notifScan=$true;notifLogon=$false;notifThreat=$true;sounds=$true;openAtLogon=$false}
     $f = Get-SettingsFile
     if(-not(Test-Path $f)){ return $def }
     try{

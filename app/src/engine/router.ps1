@@ -79,6 +79,7 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/ram/optimize$"    { $r = Optimize-Ram; break }
             "^/api/temp$"            { $r = Get-OptiTempData; break }
             "^/api/startup$"         { $r = @{items=@(Get-StartupItems)}; break }
+            "^/api/startup/remove$"  { $qq = Use-OptiFreeQuota 'startup' 2; if($qq.ok){ $r = Remove-StartupItem $b.name $b.regPath $b.command } else { $r = $qq }; break }
             "^/api/startup/toggle$"  { $qq = @{ok=$true}; if(-not $b.enable){ $qq = Use-OptiFreeQuota 'startup' 2 }; if($qq.ok){ $r = Toggle-StartupItem $b.name $b.regPath $b.enable } else { $r = $qq }; break }
             "^/api/apps$"            { $r = @{apps=@(Get-AppsFull)}; break }
             "^/api/apps/refresh$"    { Clear-AppsCache; $r = @{apps=@(Get-AppsFull)}; break }
@@ -91,6 +92,9 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/security/quarantine$"  { if(Test-IsPro){ $r = Invoke-Quarantine $b.path $b.reason; if($r.ok){ Add-OptiGain 'threats' 1 } } else { $r = @{ok=$false;msg="Fonction reservee a la version Premium"} }; break }
             "^/api/security/ignore$"      { $r = Add-WhiteList $b.path $b.name; break }
             "^/api/security/ignore/clear$"{ $r = Clear-WhiteList; break }
+            "^/api/security/ignore/bulk$" { $r = Add-WhiteListMany @($b.items); break }
+            "^/api/security/ignore/list$" { $r = Get-WhiteListItems; break }
+            "^/api/security/ignore/remove$"{ $r = Remove-WhiteListEntry $b.key; break }
             "^/api/quarantine$"           { $r = @{items=@(Get-QuarManifest)}; break }
             "^/api/quarantine/restore$"   { $r = Restore-QuarItem $b.id; break }
             "^/api/quarantine/delete$"    { $r = Remove-QuarItem $b.id; break }
