@@ -823,3 +823,12 @@ body.opti-idle .shine::after,body.opti-idle .orbit,body.opti-idle .o-ring,body.o
   .orbwrap{zoom:.52}
   .h-sub{display:none}
 }
+
+/* Écrire au support : choix en un clic (12/12/2026) */
+.cb-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.cb-opt{font-weight:500;opacity:.7}
+.cb-pills{display:flex;flex-wrap:wrap;gap:6px}
+.cb-pills button{font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;border:1px solid var(--border2);background:var(--card2);color:var(--text);cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.cb-pills button:hover{border-color:var(--acc-line);background:var(--acc-soft2)}
+.cb-pills button:active{transform:scale(.97)}
+.cb-pills button.on{background:linear-gradient(135deg,#f07800,#ff9636);border-color:transparent;color:#fff}

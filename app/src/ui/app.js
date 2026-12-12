@@ -1170,22 +1170,37 @@ async function makeReport(){
 }
 
 /* ── Écrire au support (remplace « Être rappelé », 12/12/2026 : plus de numéro dans le logiciel) ── */
-function openSupport(sujet){ $('cb-msg').textContent=''; if(sujet&&$('cb-sujet'))$('cb-sujet').value=sujet; $('cb-ov').classList.add('show'); setTimeout(()=>{ const p=$('cb-prenom'); if(p&&!p.value)p.focus(); else { const t=$('cb-texte'); if(t)t.focus(); } },80); }
+/* Écrire au support (12/12/2026) : âge et sujet en un clic, coordonnées retenues pour la prochaine fois. */
+const _SENIOR=v=>v==='55-64'||v==='65+';
+function _pill(id){ const on=document.querySelector('#'+id+' button.on'); return on?on.dataset.v:''; }
+function _setPill(id,v){ document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(id==='cb-age')$('cb-tel-l').style.display=_SENIOR(v)?'':'none'; }
+document.addEventListener('click',e=>{ const b=e.target.closest('.cb-pills button'); if(!b)return; _setPill(b.parentElement.id,b.dataset.v); if(b.parentElement.id==='cb-age'&&_SENIOR(b.dataset.v))setTimeout(()=>$('cb-tel').focus(),50); });
+function _supportMemo(){ try{ return JSON.parse(localStorage.getItem('optipc_support')||'{}'); }catch(e){ return {}; } }
+function openSupport(sujet){
+  $('cb-msg').textContent='';
+  const m=_supportMemo();
+  ['prenom','nom','email','tel'].forEach(k=>{ const el=$('cb-'+k); if(el&&!el.value&&m[k])el.value=m[k]; });
+  if(m.age&&!_pill('cb-age'))_setPill('cb-age',m.age);
+  if(sujet)_setPill('cb-sujet',sujet);
+  $('cb-ov').classList.add('show');
+  setTimeout(()=>{ const first=['cb-prenom','cb-email'].map($).find(el=>el&&!el.value); (first||$('cb-texte')).focus(); },80);
+}
 const openCallback=openSupport;
 function closeSupport(){ $('cb-ov').classList.remove('show'); }
 const closeCallback=closeSupport;
-function supportAge(){ const a=$('cb-age').value; $('cb-tel-l').style.display=(a==='55-64'||a==='65+')?'':'none'; }
 async function sendSupport(){
-  const prenom=$('cb-prenom').value.trim(), email=$('cb-email').value.trim(), sujet=$('cb-sujet').value, message=$('cb-texte').value.trim(), m=$('cb-msg'), b=$('cb-go');
-  const age=$('cb-age').value, telephone=(age==='55-64'||age==='65+')?$('cb-tel').value.trim():'';
+  const prenom=$('cb-prenom').value.trim(), nom=$('cb-nom').value.trim(), email=$('cb-email').value.trim(), message=$('cb-texte').value.trim(), m=$('cb-msg'), b=$('cb-go');
+  const age=_pill('cb-age'), sujet=_pill('cb-sujet')||'Autre', telephone=_SENIOR(age)?$('cb-tel').value.trim():'';
   const err=t=>{ m.style.color='var(--red)'; m.textContent=t; };
   if(!prenom)return err('Indiquez votre prénom.');
   if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email))return err('Indiquez votre adresse e-mail : c’est là que nous vous répondons.');
-  if(!age)return err('Indiquez votre tranche d’âge.');
-  if((age==='55-64'||age==='65+')&&!/^\+?[\d\s.\-()]{9,20}$/.test(telephone))return err('Indiquez votre numéro de téléphone : un technicien vous rappelle.');
+  if(!age)return err('Choisissez votre âge.');
+  if(_SENIOR(age)&&!/^\+?[\d\s.\-()]{9,20}$/.test(telephone))return err('Indiquez votre numéro de téléphone : un technicien vous rappelle.');
   if(message.length<5)return err('Écrivez votre message en quelques mots.');
   b.disabled=true; b.textContent='Envoi…';
-  try{ const r=await API.post('/api/support',{prenom,email,sujet,message,age,telephone},45000); m.style.color=r.ok?'var(--green)':'var(--red)'; m.textContent=r.msg||''; if(r.ok){ $('cb-texte').value=''; addLog('Message envoyé au support'); toast('Message envoyé au support','ok'); setTimeout(closeSupport,2200); } }
+  try{ const r=await API.post('/api/support',{prenom,nom,email,sujet,message,age,telephone},45000); m.style.color=r.ok?'var(--green)':'var(--red)'; m.textContent=r.msg||'';
+    if(r.ok){ try{ localStorage.setItem('optipc_support',JSON.stringify({prenom,nom,email,age,tel:telephone})); }catch(e){}
+      $('cb-texte').value=''; addLog('Message envoyé au support'); toast('Message envoyé au support','ok'); setTimeout(closeSupport,2600); } }
   catch(e){ err('Envoi impossible pour le moment. Écrivez-nous à support@secureetech.com.'); }
   b.disabled=false; b.textContent='Envoyer mon message';
 }

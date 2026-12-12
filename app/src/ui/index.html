@@ -572,17 +572,16 @@
 <div class="ov" id="cb-ov" onclick="if(event.target===this)closeSupport()"><div class="ov-box trial-box">
   <button class="ov-close" onclick="closeSupport()" aria-label="Fermer">&times;</button>
   <div style="font-size:19px;font-weight:800;margin-bottom:6px">Écrire au support</div>
-  <div class="dim" style="font-size:13.5px;margin-bottom:14px">Un technicien SecureeTech vous répond par e-mail, du lundi au vendredi.</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
+  <div class="dim" style="font-size:13.5px;margin-bottom:14px">Un technicien SecureeTech vous répond, du lundi au vendredi.</div>
+  <div class="cb-grid">
     <label class="trial-lbl">Prénom<input class="inp" id="cb-prenom" autocomplete="given-name"></label>
-    <label class="trial-lbl">Votre e-mail<input class="inp" id="cb-email" type="email" autocomplete="email" placeholder="nom@exemple.fr"></label>
+    <label class="trial-lbl"><span>Nom <span class="cb-opt">(facultatif)</span></span><input class="inp" id="cb-nom" autocomplete="family-name"></label>
   </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
-    <label class="trial-lbl">Votre âge<select class="inp" id="cb-age" onchange="supportAge()"><option value="">Choisissez…</option><option value="-18">Moins de 18 ans</option><option value="18-34">18 à 34 ans</option><option value="35-54">35 à 54 ans</option><option value="55-64">55 à 64 ans</option><option value="65+">65 ans et plus</option></select></label>
-    <label class="trial-lbl" id="cb-tel-l" style="display:none">Votre téléphone<input class="inp" id="cb-tel" type="tel" autocomplete="tel" placeholder="Un technicien vous rappelle"></label>
-  </div>
-  <label class="trial-lbl">Sujet<select class="inp" id="cb-sujet"><option>Mon PC est lent</option><option>J'ai un virus ou une alerte</option><option>Une question sur Premium</option><option>Activer ma licence</option><option>Autre</option></select></label>
-  <label class="trial-lbl">Votre message<textarea class="inp" id="cb-texte" rows="4" style="resize:vertical;min-height:92px;font-family:inherit" placeholder="Expliquez-nous en quelques mots…"></textarea></label>
+  <label class="trial-lbl">Votre e-mail<input class="inp" id="cb-email" type="email" autocomplete="email" placeholder="nom@exemple.fr"></label>
+  <div class="trial-lbl">Votre âge<div class="cb-pills" id="cb-age"><button type="button" data-v="-18">Moins de 18</button><button type="button" data-v="18-34">18 – 34</button><button type="button" data-v="35-54">35 – 54</button><button type="button" data-v="55-64">55 – 64</button><button type="button" data-v="65+">65 et +</button></div></div>
+  <label class="trial-lbl" id="cb-tel-l" style="display:none">Votre téléphone, un technicien vous rappelle<input class="inp" id="cb-tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></label>
+  <div class="trial-lbl">Sujet<div class="cb-pills" id="cb-sujet"><button type="button" data-v="Mon PC est lent">PC lent</button><button type="button" data-v="J'ai un virus ou une alerte">Virus ou alerte</button><button type="button" data-v="Publicités ou navigateur détourné">Publicités</button><button type="button" data-v="Activer ma licence">Ma licence</button><button type="button" data-v="Autre">Autre</button></div></div>
+  <label class="trial-lbl">Votre message<textarea class="inp" id="cb-texte" rows="3" style="resize:vertical;min-height:80px;font-family:inherit" placeholder="Expliquez-nous en quelques mots…"></textarea></label>
   <div id="cb-msg" style="font-size:13px;font-weight:700;margin-bottom:10px"></div>
   <button class="trial-cta" id="cb-go" onclick="sendSupport()">Envoyer mon message</button>
 </div></div>
