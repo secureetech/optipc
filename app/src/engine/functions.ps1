@@ -1585,12 +1585,12 @@ function Invoke-ActivateLicense($key) {
         $body = @{ key=$k; machine_id=$mid; hostname=$env:COMPUTERNAME; os=$osName; app_version=$ver }
         $r = Invoke-OptiPCWeb ((Get-OptiPCApiBase) + '/v1/activate') 'POST' $body 25
         if(-not $r.ok){
-            if($r.status -eq 404){ return @{isPro=$false;message="Cette cle n'existe pas. Verifiez votre email d'achat, ou appelez le 05 54 54 23 43."} }
-            if($r.status -eq 409){ return @{isPro=$false;message="Cette cle est deja utilisee sur un autre ordinateur. Liberez-le, ou appelez le 05 54 54 23 43."} }
-            if($r.status -eq 403){ return @{isPro=$false;message="Cet abonnement n'est plus actif. Appelez le 05 54 54 23 43."} }
+            if($r.status -eq 404){ return @{isPro=$false;message="Cette cle n'existe pas. Verifiez votre email d'achat."} }
+            if($r.status -eq 409){ return @{isPro=$false;message="Cette cle est deja utilisee sur un autre ordinateur. Liberez-le. Besoin d'aide : support@secureetech.com."} }
+            if($r.status -eq 403){ return @{isPro=$false;message="Cet abonnement n'est plus actif. Besoin d'aide : support@secureetech.com."} }
             if($r.status -eq 400){ return @{isPro=$false;message="Cle invalide. Format attendu : ST-XXXX-XXXX-XXXX."} }
             if($r.serverMessage){ return @{isPro=$false;message=[string]$r.serverMessage} }
-            if($r.status -gt 0){ return @{isPro=$false;message="Le serveur d'activation a refuse la demande (code $($r.status)). Appelez le 05 54 54 23 43."} }
+            if($r.status -gt 0){ return @{isPro=$false;message="Le serveur d'activation a refuse la demande (code $($r.status)). Besoin d'aide : support@secureetech.com."} }
             return @{isPro=$false;offline=$true;message="Impossible de joindre le serveur d'activation : $($r.error)"}
         }
         $d = $r.data
@@ -1624,10 +1624,10 @@ function Invoke-ActivateLicense($key) {
         } catch { $reason = 'exception' }
         if($reason -eq 'signature'){
             Clear-OptiPCLicense
-            return @{isPro=$false;message="La licence recue n'a pas pu etre verifiee (signature refusee). Appelez le 05 54 54 23 43."}
+            return @{isPro=$false;message="La licence recue n'a pas pu etre verifiee (signature refusee). Besoin d'aide : support@secureetech.com."}
         }
         if(-not $saved){
-            return @{isPro=$false;message="Votre licence a bien ete validee par le serveur, mais OptiPC n'a pas pu l'enregistrer sur cet ordinateur. Fermez OptiPC, rouvrez-le, puis ressaisissez la cle. Si cela recommence, appelez le 05 54 54 23 43."}
+            return @{isPro=$false;message="Votre licence a bien ete validee par le serveur, mais OptiPC n'a pas pu l'enregistrer sur cet ordinateur. Fermez OptiPC, rouvrez-le, puis ressaisissez la cle. Si cela recommence. Besoin d'aide : support@secureetech.com."}
         }
         @{
             isPro=$true; message="Licence activee"
@@ -1653,7 +1653,7 @@ function Invoke-ActivateLicense($key) {
                 local_check='recuperee_apres_incident'
             }
         }
-        @{isPro=$false;message="L'activation s'est interrompue sur cet ordinateur ($__m). Fermez OptiPC, rouvrez-le et ressaisissez la cle, ou appelez le 05 54 54 23 43."}
+        @{isPro=$false;message="L'activation s'est interrompue sur cet ordinateur ($__m). Fermez OptiPC, rouvrez-le et ressaisissez la cle. Besoin d'aide : support@secureetech.com."}
     }
 }
 
@@ -1797,14 +1797,14 @@ function Invoke-StartTrial($prenom, $email, $telephone, $rappel, $nom = '', $new
             $msg = ''
             try { if($r.server){ $j = $r.server | ConvertFrom-Json; if($j.message){ $msg = [string]$j.message } elseif($j.erreur){ $msg = [string]$j.erreur } } } catch {}
             if(-not $msg){
-                if($r.status -gt 0){ $msg = "Le serveur a refuse la demande (code $($r.status)). Appelez le 05 54 54 23 43." }
+                if($r.status -gt 0){ $msg = "Le serveur a refuse la demande (code $($r.status)). Besoin d'aide : support@secureetech.com." }
                 else { $msg = "Impossible de joindre le serveur. Verifiez votre connexion internet, puis reessayez." }
             }
             if($r.status -eq 409){ try { [System.IO.Directory]::CreateDirectory("$env:LOCALAPPDATA\OptiPC") | Out-Null; [IO.File]::WriteAllText("$env:LOCALAPPDATA\OptiPC\trial.used", (Get-Date -Format 'o')) } catch {} }
             return @{ok=$false;message=$msg;already=($r.status -eq 409)}
         }
         $cle = [string]$r.data.key
-        if(-not $cle){ return @{ok=$false;message="La cle d'essai n'a pas pu etre generee. Appelez le 05 54 54 23 43."} }
+        if(-not $cle){ return @{ok=$false;message="La cle d'essai n'a pas pu etre generee. Besoin d'aide : support@secureetech.com."} }
         $act = Invoke-ActivateLicense $cle
         if(-not $act.isPro -or -not (Test-IsPro)){
             return @{ok=$false;cle=$cle;message=("Votre cle d'essai est $cle, mais l'activation a echoue : " + [string]$act.message)}
@@ -1849,7 +1849,7 @@ function Invoke-ExtendTrial($email, $telephone, $accord) {
             $msg = ''
             try { if($r.server){ $j = $r.server | ConvertFrom-Json; if($j.message){ $msg = [string]$j.message } } } catch {}
             if(-not $msg){
-                if($r.status -gt 0){ $msg = "Le serveur a refuse la demande (code $($r.status)). Appelez le 05 54 54 23 43." }
+                if($r.status -gt 0){ $msg = "Le serveur a refuse la demande (code $($r.status)). Besoin d'aide : support@secureetech.com." }
                 else { $msg = "Impossible de joindre le serveur. Verifiez votre connexion internet, puis reessayez." }
             }
             if($r.status -eq 409){ & $marque }
@@ -1859,7 +1859,7 @@ function Invoke-ExtendTrial($email, $telephone, $accord) {
         $cle = [string]$r.data.key
         $act = Invoke-ActivateLicense $cle
         if(-not $act.isPro -or -not (Test-IsPro)){
-            return @{ok=$false;message=("Votre essai est prolonge, mais l'activation a echoue : " + [string]$act.message + " Appelez le 05 54 54 23 43.")}
+            return @{ok=$false;message=("Votre essai est prolonge, mais l'activation a echoue : " + [string]$act.message + " Besoin d'aide : support@secureetech.com.")}
         }
         try {
             $mf = Get-LicenseMetaFile

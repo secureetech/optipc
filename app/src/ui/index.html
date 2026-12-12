@@ -17,7 +17,7 @@
   <span class="tb-sub">by SecureeTech</span>
   <span class="tb-sp"></span>
   <span class="tb-pill nd" id="tb-status" title="État de protection"><span class="dot"></span><span id="top-status-txt">Prêt</span></span>
-  <button type="button" class="tb-btn nd" onclick="openCallback()" title="Être rappelé par un technicien"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><circle cx="12" cy="17" r=".6"/></svg><span>Aide <b class="tb-tel">05 54 54 23 43</b></span></button>
+  <button type="button" class="tb-btn nd" onclick="openSupport()" title="Écrire au support"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><circle cx="12" cy="17" r=".6"/></svg><span>Aide</span></button>
   <button type="button" class="tb-prem shine nd" id="tb-prem" onclick="openPremium()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>Passer en Premium</span></button>
   <button type="button" class="tb-btn nd" id="tb-theme" onclick="toggleTheme()" aria-label="Changer de thème">
     <svg id="tb-theme-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="tb-theme-txt">Sombre</span>
@@ -486,8 +486,8 @@
   <div class="grid2">
     <div class="card">
       <div class="card-title">Assistance</div>
-      <div class="card-sub">Un technicien SecureeTech vous rappelle, du lundi au vendredi de 10 h à 17 h.</div>
-      <div class="row" style="flex-wrap:wrap"><button class="btn-su btn-primary" onclick="openCallback()">Être rappelé par un technicien</button><span class="dim">ou appelez le <b style="color:var(--acc-text)">05 54 54 23 43</b></span></div>
+      <div class="card-sub">Une question, un souci ? Écrivez-nous : un technicien SecureeTech vous répond par e-mail, du lundi au vendredi.</div>
+      <div class="row" style="flex-wrap:wrap"><button class="btn-su btn-primary" onclick="openSupport()">Écrire au support</button><span class="dim">ou directement à <b style="color:var(--acc-text)">support@secureetech.com</b></span></div>
     </div>
     <div class="card">
       <div class="card-title">À propos</div>
@@ -495,7 +495,7 @@
       <div class="dim" style="font-size:13.5px;line-height:2">
         <div><b style="color:var(--text);font-size:15px">OptiPC <span class="opti-ver">2.0</span></b> — par SecureeTech</div>
         <div>Logiciel d'optimisation et de protection du PC</div>
-        <div><a href="https://www.secureetech.com" target="_blank">secureetech.com</a> · <a href="mailto:optipc@secureetech.com">optipc@secureetech.com</a></div>
+        <div><a href="https://www.secureetech.com" target="_blank">secureetech.com</a> · <a href="mailto:support@secureetech.com">support@secureetech.com</a></div>
       </div>
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.8" id="about-editeur"></div>
     </div>
@@ -569,15 +569,18 @@
   </div>
 </div></div>
 
-<div class="ov" id="cb-ov" onclick="if(event.target===this)closeCallback()"><div class="ov-box trial-box">
-  <button class="ov-close" onclick="closeCallback()" aria-label="Fermer">&times;</button>
-  <div style="font-size:19px;font-weight:800;margin-bottom:6px">Être rappelé par un technicien</div>
-  <div class="dim" style="font-size:13.5px;margin-bottom:14px">Du lundi au vendredi, de 10 h à 17 h.</div>
-  <label class="trial-lbl">Prénom<input class="inp" id="cb-prenom" autocomplete="given-name"></label>
-  <label class="trial-lbl">Téléphone<input class="inp" id="cb-tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></label>
-  <label class="trial-lbl">Votre besoin<select class="inp" id="cb-sujet"><option>Mon PC est lent</option><option>J'ai un virus ou une alerte</option><option>Une question sur Premium</option><option>Activer ma licence</option><option>Autre</option></select></label>
+<div class="ov" id="cb-ov" onclick="if(event.target===this)closeSupport()"><div class="ov-box trial-box">
+  <button class="ov-close" onclick="closeSupport()" aria-label="Fermer">&times;</button>
+  <div style="font-size:19px;font-weight:800;margin-bottom:6px">Écrire au support</div>
+  <div class="dim" style="font-size:13.5px;margin-bottom:14px">Un technicien SecureeTech vous répond par e-mail, du lundi au vendredi.</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
+    <label class="trial-lbl">Prénom<input class="inp" id="cb-prenom" autocomplete="given-name"></label>
+    <label class="trial-lbl">Votre e-mail<input class="inp" id="cb-email" type="email" autocomplete="email" placeholder="nom@exemple.fr"></label>
+  </div>
+  <label class="trial-lbl">Sujet<select class="inp" id="cb-sujet"><option>Mon PC est lent</option><option>J'ai un virus ou une alerte</option><option>Une question sur Premium</option><option>Activer ma licence</option><option>Autre</option></select></label>
+  <label class="trial-lbl">Votre message<textarea class="inp" id="cb-texte" rows="4" style="resize:vertical;min-height:92px;font-family:inherit" placeholder="Expliquez-nous en quelques mots…"></textarea></label>
   <div id="cb-msg" style="font-size:13px;font-weight:700;margin-bottom:10px"></div>
-  <button class="trial-cta" id="cb-go" onclick="sendCallback()">Envoyer ma demande</button>
+  <button class="trial-cta" id="cb-go" onclick="sendSupport()">Envoyer mon message</button>
 </div></div>
 
 <div class="ov" id="fix-ov"><div class="ov-box" style="max-width:480px;text-align:center">
@@ -596,7 +599,7 @@
   <div class="cs-doc" id="cs-doc"></div>
   <label class="cs-check"><input type="checkbox" id="cs-ok" onchange="document.getElementById('cs-accept').disabled=!this.checked"><span>J'ai lu et j'accepte le contrat de licence utilisateur final ainsi que la politique de confidentialité d'OptiPC.</span></label>
   <div class="cs-btns"><button class="cs-accept" id="cs-accept" disabled onclick="acceptConsent()">Accepter et utiliser OptiPC</button><button class="cs-refuse" onclick="refuseConsent()">Refuser et fermer</button></div>
-  <div class="cs-foot">Une question ? Appelez le <b>05 54 54 23 43</b>. Ces documents restent consultables dans Paramètres, rubrique À propos.</div>
+  <div class="cs-foot">Une question ? Écrivez-nous à <b>support@secureetech.com</b>. Ces documents restent consultables dans Paramètres, rubrique À propos.</div>
 </div></div>
 
 <div class="ov" id="welcome-ov" onclick="if(event.target===this)closeWelcome()"><div class="ov-box" style="max-width:420px;text-align:center">
@@ -608,7 +611,7 @@
     <div style="font-size:11.5px;font-weight:800;color:var(--green);letter-spacing:.05em;margin-bottom:6px">INCLUS GRATUITEMENT</div>
     <div style="font-size:13.5px;line-height:1.9">✅ Analyse complète de l’ordinateur<br>✅ Nettoyage de la moitié des fichiers inutiles<br>✅ État des disques et appareils du réseau<br>✅ Détection des virus et logiciels espions<br>✅ 3 désinstallations par mois</div>
     <div style="font-size:11.5px;font-weight:800;color:var(--acc-text);letter-spacing:.05em;margin:10px 0 6px;padding-top:10px;border-top:1px solid var(--border)">AVEC PREMIUM</div>
-    <div style="font-size:13.5px;line-height:1.9">⭐ <b>Suppression et quarantaine des menaces</b><br>⭐ Nettoyage complet, sans limite et automatique<br>⭐ Détail des disques et alertes réseau<br>⭐ Mises à jour des logiciels en un clic<br>⭐ Assistance téléphonique prioritaire</div>
+    <div style="font-size:13.5px;line-height:1.9">⭐ <b>Suppression et quarantaine des menaces</b><br>⭐ Nettoyage complet, sans limite et automatique<br>⭐ Détail des disques et alertes réseau<br>⭐ Mises à jour des logiciels en un clic<br>⭐ Assistance prioritaire par e-mail</div>
   </div>
   <button id="welcome-trial" class="trial-cta" onclick="closeWelcome();openTrial()">Essayer Premium gratuitement 5 jours</button>
   <button class="trial-cta" style="background:var(--bar)" onclick="closeWelcome();openBuyPage()">Passer en Premium · 49,90 €/an</button>

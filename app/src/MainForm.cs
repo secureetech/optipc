@@ -281,7 +281,7 @@ namespace OptiPC
                 MessageBox.Show(this,
                     "OptiPC a besoin du composant Microsoft Edge WebView2, absent de ce PC.\r\n\r\n" +
                     "La page de téléchargement officielle de Microsoft va s'ouvrir : installez « Evergreen Bootstrapper », puis relancez OptiPC.\r\n\r\n" +
-                    "Besoin d'aide : 05 54 54 23 43",
+                    "Besoin d'aide : support@secureetech.com",
                     "OptiPC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 try { Process.Start("https://developer.microsoft.com/microsoft-edge/webview2/"); } catch { }
                 return;
@@ -328,7 +328,7 @@ namespace OptiPC
             catch (Exception ex)
             {
                 Log.Error("Initialisation WebView2", ex);
-                MessageBox.Show(this, "OptiPC n'a pas pu afficher son interface : " + ex.Message + "\r\n\r\nBesoin d'aide : 05 54 54 23 43", "OptiPC", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, "OptiPC n'a pas pu afficher son interface : " + ex.Message + "\r\n\r\nBesoin d'aide : support@secureetech.com", "OptiPC", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

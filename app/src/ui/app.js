@@ -995,7 +995,7 @@ function renderHealth(h){
   const dk=(h&&h.disks)||{}, disks=dk.disks||[];
   const sum=$('hl-summary');
   if(sum){
-    if(dk.worst==='crit')sum.innerHTML='<div class="note red"><b>Un disque montre des signes de panne.</b> Sauvegardez vos photos et documents importants dès maintenant (clé USB, disque externe ou cloud), puis faites remplacer le disque. <a href="#" onclick="openCallback();return false" style="font-weight:800">Être rappelé par un technicien</a></div>';
+    if(dk.worst==='crit')sum.innerHTML='<div class="note red"><b>Un disque montre des signes de panne.</b> Sauvegardez vos photos et documents importants dès maintenant (clé USB, disque externe ou cloud), puis faites remplacer le disque. <a href="#" onclick="openSupport();return false" style="font-weight:800">Demander conseil à un technicien</a></div>';
     else if(dk.worst==='warn')sum.innerHTML='<div class="note" style="border-color:rgba(var(--orange-rgb),.4)"><b style="color:var(--orange)">À surveiller :</b> un disque montre une usure ou une température élevée. Pensez à sauvegarder vos fichiers importants.</div>';
     else sum.innerHTML=disks.length?'<div class="note green">Vos disques sont en bonne santé.</div>':'';
   }
@@ -1063,7 +1063,7 @@ function renderNetwork(d){
   }
 }
 function devMine(i,btn){ const card=btn.closest('.dev'); if(card){ card.classList.remove('new'); const a=card.querySelector('.dev-acts'); if(a)a.remove(); const t=card.querySelector('.lvl'); if(t)t.remove(); } toast('Appareil reconnu : il ne sera plus signalé','ok'); }
-function devUnknown(){ showConfirm('Un appareil inconnu sur votre Wi-Fi','Si vous ne reconnaissez pas cet appareil (pensez à la télé, la tablette des petits-enfants, l’imprimante…), changez le mot de passe de votre Wi-Fi depuis votre box.<br><br>Un technicien SecureeTech peut le faire avec vous : appelez le <b>05 54 54 23 43</b> ou demandez à être rappelé.',()=>openCallback()); }
+function devUnknown(){ showConfirm('Un appareil inconnu sur votre Wi-Fi','Si vous ne reconnaissez pas cet appareil (pensez à la télé, la tablette des petits-enfants, l’imprimante…), changez le mot de passe de votre Wi-Fi depuis votre box.<br><br>Besoin d’aide pour le faire ? Écrivez-nous depuis Paramètres, rubrique Assistance.',()=>openSupport()); }
 async function runSpeed(){
   const b=$('net-speed-btn'), el=$('net-speed'); b.disabled=true; b.textContent='Mesure…'; el.innerHTML=spinner('Mesure de la vitesse…');
   try{ const r=await API.post('/api/network/speed',{},90000);
@@ -1161,7 +1161,7 @@ async function makeReport(){
     r+='<h2>Disques</h2><table>'+(((h.disks||{}).disks)||[]).map(d=>row(d.name+' ('+d.type+', '+d.size+')','Santé '+d.label+' · '+d.pct+' %'+(d.temp!=null?' · '+d.temp+' °C':'')+(d.hours!=null?' · '+d.hours+' h':''))).join('')+(dk.drives||[]).map(x=>row('Lecteur '+x.letter,x.free+' libres sur '+x.total+' ('+x.pct+' % utilisé)')).join('')+'</table>';
     if((h.battery||{}).present)r+='<h2>Batterie</h2><table>'+row('Santé',h.battery.health!=null?h.battery.health+' %':'--')+row('Cycles',h.battery.cycles)+'</table>';
     r+='<h2>Entretien</h2><table>'+row('Score OptiPC',an.score!=null?an.score+'/100':'--')+row('Fichiers inutiles',an.total)+row('Démarrage',(h.boot||{}).lastSec?fmtSec(h.boot.lastSec):'--')+'</table>';
-    r+='<p style="margin-top:8mm;font-size:9pt;color:#666">SecureeTech · secureetech.com · 05 54 54 23 43</p>';
+    r+='<p style="margin-top:8mm;font-size:9pt;color:#666">SecureeTech · secureetech.com · support@secureetech.com</p>';
     $('report').innerHTML=r;
     loading(false);
     setTimeout(()=>window.print(),200);
@@ -1169,17 +1169,21 @@ async function makeReport(){
   }catch(e){ loading(false); toast('Rapport impossible','err'); }
 }
 
-/* ── Rappel par un technicien ──────────────────────────────────────── */
-function openCallback(){ $('cb-msg').textContent=''; $('cb-ov').classList.add('show'); setTimeout(()=>{ const p=$('cb-prenom'); if(p)p.focus(); },80); }
-function closeCallback(){ $('cb-ov').classList.remove('show'); }
-async function sendCallback(){
-  const prenom=$('cb-prenom').value.trim(), telephone=$('cb-tel').value.trim(), sujet=$('cb-sujet').value, m=$('cb-msg'), b=$('cb-go');
-  if(!prenom){ m.style.color='var(--red)'; m.textContent='Indiquez votre prénom.'; return; }
-  if(telephone.replace(/\D/g,'').length<9){ m.style.color='var(--red)'; m.textContent='Indiquez un numéro de téléphone valide.'; return; }
+/* ── Écrire au support (remplace « Être rappelé », 12/12/2026 : plus de numéro dans le logiciel) ── */
+function openSupport(sujet){ $('cb-msg').textContent=''; if(sujet&&$('cb-sujet'))$('cb-sujet').value=sujet; $('cb-ov').classList.add('show'); setTimeout(()=>{ const p=$('cb-prenom'); if(p&&!p.value)p.focus(); else { const t=$('cb-texte'); if(t)t.focus(); } },80); }
+const openCallback=openSupport;
+function closeSupport(){ $('cb-ov').classList.remove('show'); }
+const closeCallback=closeSupport;
+async function sendSupport(){
+  const prenom=$('cb-prenom').value.trim(), email=$('cb-email').value.trim(), sujet=$('cb-sujet').value, message=$('cb-texte').value.trim(), m=$('cb-msg'), b=$('cb-go');
+  const err=t=>{ m.style.color='var(--red)'; m.textContent=t; };
+  if(!prenom)return err('Indiquez votre prénom.');
+  if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email))return err('Indiquez votre adresse e-mail : c’est là que nous vous répondons.');
+  if(message.length<5)return err('Écrivez votre message en quelques mots.');
   b.disabled=true; b.textContent='Envoi…';
-  try{ const r=await API.post('/api/callback',{prenom,telephone,sujet},45000); m.style.color=r.ok?'var(--green)':'var(--red)'; m.textContent=r.msg||''; if(r.ok){ addLog('Demande de rappel envoyée'); setTimeout(closeCallback,2500); } }
-  catch(e){ m.style.color='var(--red)'; m.textContent='Envoi impossible. Appelez le 05 54 54 23 43.'; }
-  b.disabled=false; b.textContent='Envoyer ma demande';
+  try{ const r=await API.post('/api/support',{prenom,email,sujet,message},45000); m.style.color=r.ok?'var(--green)':'var(--red)'; m.textContent=r.msg||''; if(r.ok){ $('cb-texte').value=''; addLog('Message envoyé au support'); toast('Message envoyé au support','ok'); setTimeout(closeSupport,2200); } }
+  catch(e){ err('Envoi impossible pour le moment. Écrivez-nous à support@secureetech.com.'); }
+  b.disabled=false; b.textContent='Envoyer mon message';
 }
 
 /* ── Gratuit / Premium : affichage ─────────────────────────────────── */
@@ -1235,8 +1239,8 @@ function _setProUI(info){
 }
 function renderPlanCompare(){
   const el=$('plan-compare'); if(!el)return;
-  const free=[['Analyse complète de l’ordinateur',1],['Nettoyage de la moitié des fichiers inutiles',1],['Espace disque : 500 Mo par nettoyage',1],['État des disques et liste des appareils du réseau',1],['3 désinstallations par mois, 2 programmes retirés du démarrage',1],['Détection des virus et logiciels espions',1],['Suppression et quarantaine des menaces',0],['Nettoyage avancé, Windows.old et registre',0],['Nettoyage automatique planifié',0],['Mises à jour des logiciels en un clic',0],['Assistance téléphonique prioritaire',0]];
-  const prem=[['Tout ce que contient la version gratuite',0],['Supprime réellement les menaces détectées',1],['Quarantaine réversible : zéro risque de fausse alerte',1],['Espace disque sans limite + nettoyage avancé',1],['Nettoyage automatique : PC propre sans y penser',1],['Mises à jour des logiciels en un clic',1],['Rapport technicien en PDF',1],['Assistance téléphonique prioritaire au '+EDITEUR.tel,1]];
+  const free=[['Analyse complète de l’ordinateur',1],['Nettoyage de la moitié des fichiers inutiles',1],['Espace disque : 500 Mo par nettoyage',1],['État des disques et liste des appareils du réseau',1],['3 désinstallations par mois, 2 programmes retirés du démarrage',1],['Détection des virus et logiciels espions',1],['Suppression et quarantaine des menaces',0],['Nettoyage avancé, Windows.old et registre',0],['Nettoyage automatique planifié',0],['Mises à jour des logiciels en un clic',0],['Assistance prioritaire par e-mail',0]];
+  const prem=[['Tout ce que contient la version gratuite',0],['Supprime réellement les menaces détectées',1],['Quarantaine réversible : zéro risque de fausse alerte',1],['Espace disque sans limite + nettoyage avancé',1],['Nettoyage automatique : PC propre sans y penser',1],['Mises à jour des logiciels en un clic',1],['Rapport technicien en PDF',1],['Assistance prioritaire par e-mail',1]];
   el.innerHTML='<div class="cmp-wrap">'
     +'<div class="cmp-col"><div class="cmp-head">Gratuit'+(_isPro?'':' <span class="cmp-badge-cur">Votre version</span>')+'</div><div class="cmp-sub">Pour voir ce qui ne va pas et faire le ménage de base.</div><div class="cmp-price" style="color:var(--dim)">0 €<small>Sans limite de durée, sans publicité</small></div><ul class="cmp-list">'+free.map(f=>'<li class="cmp-li'+(f[1]?'':' no')+'"><span>'+(f[1]?'✅':'🔒')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta ghost" onclick="revokeLicense()">Revenir à la version gratuite</button>':'<button class="cmp-cta ghost" disabled>Version actuelle</button>')+'</div>'
@@ -1244,13 +1248,13 @@ function renderPlanCompare(){
     +'<div class="plans"><div class="plan best"><b>'+PRICES.year+'</b><span>par an</span></div></div>'
     +'<ul class="cmp-list">'+prem.map(f=>'<li class="cmp-li'+(f[1]?' hot':'')+'"><span>'+(f[1]?'⭐':'✅')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta buy" disabled>✅ Premium actif</button>':'<button class="cmp-cta buy" onclick="openBuyPage()">Passer en Premium</button>'+(_trialAvailable()?'<button class="cmp-cta ghost" onclick="openTrial()">Essayer gratuitement 5 jours</button>':'')+'<button class="cmp-cta ghost" onclick="goActivate()">J’ai déjà une clé</button>')
-    +'<div class="cmp-foot">'+(_isPro?'Merci de votre confiance.':'Une question ? Appelez le <b>'+EDITEUR.tel+'</b>, un technicien répond en français.')+'</div></div></div>';
+    +'<div class="cmp-foot">'+(_isPro?'Merci de votre confiance.':'Une question ? Écrivez-nous depuis Paramètres › Assistance, un technicien vous répond en français.')+'</div></div></div>';
   const ab=$('about-editeur');
   /* 11/12/2026 : l'interface ne montre que la marque. L'identite complete de l'editeur
      (societe, pays) reste dans les Conditions generales, le contrat et la confidentialite. */
   if(ab)ab.innerHTML='© 2026 '+esc(EDITEUR.marque)+' · <a href="#" onclick="showCGU();return false">Mentions légales</a>';
 }
-function showLicPro(){ if(_isPro){ toast('Premium est déjà actif','info'); return; } const k=$('lic-key'); if(k){ k.focus(); } showProGate('Entrez votre clé Premium dans Paramètres, ou appelez-nous au 05 54 54 23 43 pour en obtenir une.'); }
+function showLicPro(){ if(_isPro){ toast('Premium est déjà actif','info'); return; } const k=$('lic-key'); if(k){ k.focus(); } showProGate('Entrez votre clé Premium dans Paramètres, ou passez à Premium pour en obtenir une.'); }
 function showWelcomeOnce(){ if(_welcomeAlreadyShown)return; const ph=($('hero')||{dataset:{}}).dataset.phase; if(ph&&ph!=='idle'&&ph!=='fixed')return; _welcomeAlreadyShown=true; try{ if(localStorage.getItem('optipc_welcome2'))return; localStorage.setItem('optipc_welcome2','1'); }catch(e){} const ov=$('welcome-ov'); if(ov)ov.classList.add('show'); }
 function closeWelcome(){ const ov=$('welcome-ov'); if(ov){ ov.classList.remove('show'); ov.style.display=''; } }
 
@@ -1333,7 +1337,7 @@ async function startTrial(){
       if(_scanR){ buildIssues(); renderIssues(); }
     } else {
       if(d&&d.already){ try{ localStorage.setItem('optipc_trial_used','1'); }catch(e){} _trialUsed=true; _syncTrialButtons(); }
-      _trialErr((d&&d.message)||"L'essai n'a pas pu démarrer. Appelez le 05 54 54 23 43.");
+      _trialErr((d&&d.message)||"L'essai n'a pas pu démarrer. Réessayez dans un instant ou écrivez-nous à support@secureetech.com.");
       if(!(d&&d.already))btn.style.display='';
     }
   }catch(e){ _trialErr("L'essai n'a pas pu démarrer. Vérifiez votre connexion internet."); btn.style.display=''; }
@@ -1364,7 +1368,7 @@ async function sendTrialExtend(){
       _syncTrialButtons();
     }else{
       if(d&&d.already){ _trialExtended=true; _syncTrialButtons(); }
-      err((d&&d.message)||"L'essai n'a pas pu être prolongé. Appelez le 05 54 54 23 43.");
+      err((d&&d.message)||"L'essai n'a pas pu être prolongé. Réessayez dans un instant ou écrivez-nous à support@secureetech.com.");
     }
   }catch(e){ err("L'essai n'a pas pu être prolongé. Vérifiez votre connexion internet."); }
   btn.disabled=false; btn.textContent=orig;
@@ -1388,7 +1392,7 @@ async function loadSuite(){
 }
 async function openSuiteApp(id){
   try{ const r=await API.post('/api/suite/open',{id:id},20000); if(r&&r.ok){ toast('Ouverture…','ok'); return; } }catch(e){}
-  toast('Le logiciel n’a pas pu être ouvert. Appelez le '+EDITEUR.tel+'.','err');
+  toast('Le logiciel n’a pas pu être ouvert. Réessayez dans un instant.','err');
 }
 let _weekBusy=false;
 async function checkWeekly(){

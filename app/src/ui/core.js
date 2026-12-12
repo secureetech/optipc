@@ -57,8 +57,8 @@ const EDITEUR={
   ville     : 'Dubaï, Émirats arabes unis',
   adresse   : '',            /* ← laisser vide : la ville ci-dessus sert alors d'adresse */
   repUE     : '',            /* ← représentant RGPD dans l'UE (article 27). Voir COMPILATION.md */
-  tel       : '05 54 54 23 43',
-  mail      : 'optipc@secureetech.com',
+  tel       : '',              /* 12/12/2026 : aucun numéro dans le logiciel, assistance par e-mail */
+  mail      : 'support@secureetech.com',
   site      : 'secureetech.com',
   versionCG : '1.1',
   dateCG    : '14 septembre 2026',
@@ -157,7 +157,21 @@ function loading(s,m){
     }
   }
 }
-function toast(m,t='ok'){const el=document.createElement('div');el.className='toast t-'+t;el.textContent=m;document.getElementById('toasts').appendChild(el);setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(()=>el.remove(),300)},3200);}
+const _TOAST_ICO={ok:'<path d="M5 12.5l4.2 4.2L19 7"/>',err:'<path d="M7 7l10 10M17 7L7 17"/>',info:'<path d="M12 11v6"/><circle cx="12" cy="7.2" r=".9" fill="currentColor"/>'};
+function toast(m,t='ok'){
+  t=_TOAST_ICO[t]?t:'info';
+  /* les anciens messages commencent parfois par un emoji (✅ ❌ ⚠️) : l'icône les remplace */
+  m=String(m==null?'':m).replace(/^[\s\u2705\u274C\u26A0\uFE0F\u2714\u2713\u2716]+/,'');
+  const box=document.getElementById('toasts'); if(!box)return;
+  while(box.children.length>=3)box.firstChild.remove();
+  const el=document.createElement('div'),dur=Math.min(6000,2600+m.length*28);
+  el.className='toast t-'+t; el.style.setProperty('--tt',dur+'ms'); el.setAttribute('role','status');
+  el.innerHTML='<span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+_TOAST_ICO[t]+'</svg></span><span class="tm"></span>';
+  el.querySelector('.tm').textContent=m;
+  el.onclick=()=>{el.classList.add('out');setTimeout(()=>el.remove(),320);};
+  box.appendChild(el);
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),320);},dur);
+}
 function showSuccess(t,s){const o=document.getElementById('success-ov');document.getElementById('success-title').textContent=t;document.getElementById('success-sub').textContent=s;o.style.display='flex';setTimeout(()=>o.classList.add('show'),50);setTimeout(()=>{o.classList.remove('show');setTimeout(()=>o.style.display='none',400)},3000);}
 function confirm2(t,m,ok){document.getElementById('modal-title').textContent=t;document.getElementById('modal-msg').textContent=m;document.getElementById('modal').style.display='flex';document.getElementById('modal-ok').onclick=()=>{closeModal();ok()};}
 function closeModal(){document.getElementById('modal').style.display='none';}
@@ -533,10 +547,10 @@ async function doFix(action,btn){
   const msg=FIX_MSGS[action]||'Correction en cours...';
   showRepairProgress(msg,null);
   if(btn){btn.disabled=true;const orig=btn.innerHTML;btn.innerHTML='<div class="spin" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:middle"></div>';
-    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?'✅ '+r.msg:'❌ Erreur','ok');if(r.ok){addLog(r.msg,{});setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur de connexion','err');}
+    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?r.msg:'Erreur',r.ok?'ok':'err');if(r.ok){addLog(r.msg,{});setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur de connexion','err');}
     hideRepairProgress();btn.disabled=false;btn.innerHTML=orig;
   } else {
-    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?'✅ '+r.msg:'❌ Erreur','ok');if(r.ok){addLog(r.msg,{});setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur','err');}
+    try{const r=await API.post('/api/security/fix',{action});toast(r.ok?r.msg:'Erreur',r.ok?'ok':'err');if(r.ok){addLog(r.msg,{});setTimeout(loadSecStatus,800);}}catch(e){toast('❌ Erreur','err');}
     hideRepairProgress();
   }
 }
@@ -654,7 +668,7 @@ async function startFullScan(mode){
     const r=await API.post('/api/scanner/start',{mode},300000);
     if(!r||!r.started){
       clearInterval(_sT);_sT=null;_ssb(false);
-      _sz2('<div style="text-align:center;padding:30px"><div style="font-size:18px;font-weight:800;color:var(--red);margin-bottom:10px">Echec du demarrage</div><div style="font-size:13px;color:var(--muted);margin-bottom:16px">'+((r&&r.error)?('OptiPC n\u2019a pas pu creer son fichier de travail dans :<br><span style=\"color:var(--dim);font-size:11.5px\">'+(r.workdir||'')+'</span><br><br><span style=\"font-size:11.5px\">Votre antivirus bloque peut-etre ce dossier. Ajoutez-y une exception, ou appelez le '+EDITEUR.tel+'.</span>'):'Verifiez que OptiPC est lance en administrateur')+'</div><button onclick="startFullScan(\''+mode+'\')" style="border:none;border-radius:10px;padding:12px 28px;background:var(--purple);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">Reessayer</button></div>');
+      _sz2('<div style="text-align:center;padding:30px"><div style="font-size:18px;font-weight:800;color:var(--red);margin-bottom:10px">Echec du demarrage</div><div style="font-size:13px;color:var(--muted);margin-bottom:16px">'+((r&&r.error)?('OptiPC n\u2019a pas pu creer son fichier de travail dans :<br><span style=\"color:var(--dim);font-size:11.5px\">'+(r.workdir||'')+'</span><br><br><span style=\"font-size:11.5px\">Votre antivirus bloque peut-etre ce dossier. Ajoutez-y une exception, ou écrivez à '+EDITEUR.mail+'.</span>'):'Verifiez que OptiPC est lance en administrateur')+'</div><button onclick="startFullScan(\''+mode+'\')" style="border:none;border-radius:10px;padding:12px 28px;background:var(--purple);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">Reessayer</button></div>');
       return;
     }
     tot=r.total||tot;
@@ -1496,7 +1510,7 @@ function showLicPro(){
   document.getElementById('lic-pro-zone').style.display='none';
   const k=document.getElementById('lic-key');
   if(k){ k.focus(); k.scrollIntoView({behavior:'smooth',block:'center'}); }
-  showProGate('Entrez votre clé Premium juste en dessous, ou appelez-nous au 05 54 54 23 43 pour en obtenir une.');
+  showProGate('Entrez votre clé Premium juste en dessous, ou passez à Premium pour en obtenir une.');
 }
 
 // 1.0.5 : reprise d'une activation interrompue par un redemarrage du moteur.
@@ -1533,7 +1547,7 @@ async function activateLicense(){
       _optiWatchServer();
       setTimeout(()=>{
         let still=null; try{ still=sessionStorage.getItem('optipc_pending_key'); }catch(_){}
-        if(still && st) st.innerHTML='<span style="color:var(--red)">❌ OptiPC ne répond plus. Fermez OptiPC (clic droit sur l\u2019icône près de l\u2019horloge → Quitter), rouvrez-le : la clé sera activée automatiquement. Besoin d\u2019aide : 05 54 54 23 43.</span>';
+        if(still && st) st.innerHTML='<span style="color:var(--red)">❌ OptiPC ne répond plus. Fermez OptiPC (clic droit sur l\u2019icône près de l\u2019horloge → Quitter), rouvrez-le : la clé sera activée automatiquement. Besoin d\u2019aide : support@secureetech.com.</span>';
       },45000);
       loading(false);
       return;
@@ -1774,10 +1788,10 @@ function _clufHtml(){
   +'<p><strong>5. Ce que vous vous engagez a ne pas faire</strong><br>Revendre, louer ou preter votre cle ; la diffuser publiquement ; contourner ou tenter de contourner le mecanisme de licence ; decompiler ou modifier le logiciel en dehors des cas autorises par la loi. Le non-respect de ces regles entraine la resiliation immediate de la licence, sans remboursement.</p>'
   +'<p><strong>6. Nature du logiciel</strong><br>OptiPC est un utilitaire de maintenance et d\u2019optimisation. Il detecte les programmes indesirables et les comportements suspects, mais <strong>il ne remplace pas un antivirus resident</strong> et ne garantit ni la suppression de toute menace, ni un gain de performance chiffre.</p>'
   +'<p><strong>7. Operations irreversibles et sauvegarde</strong><br>Le nettoyage, la desinstallation forcee, la suppression forcee de fichiers et la modification du registre sont <strong>definitifs</strong>. Ils ne sont jamais declenches sans votre confirmation explicite. <strong>Sauvegardez vos donnees importantes avant toute operation.</strong></p>'
-  +'<p><strong>8. Fausses alertes</strong><br>La detection repose en partie sur des criteres de comportement : un fichier legitime peut etre signale a tort. Preferez toujours la mise en quarantaine, qui est reversible, a la suppression definitive. En cas de doute, appelez le '+EDITEUR.tel+' avant d\u2019agir.</p>'
+  +'<p><strong>8. Fausses alertes</strong><br>La detection repose en partie sur des criteres de comportement : un fichier legitime peut etre signale a tort. Preferez toujours la mise en quarantaine, qui est reversible, a la suppression definitive. En cas de doute, ecrivez a '+EDITEUR.mail+' avant d\u2019agir.</p>'
   +'<p><strong>9. Mises a jour</strong><br>Le logiciel verifie regulierement la disponibilite d\u2019une nouvelle version et vous la propose. Les correctifs de securite peuvent etre installes automatiquement. Aucune mise a jour n\u2019est installee sans que vous en soyez informe.</p>'
   +'<p><strong>10. Garantie et responsabilite</strong><br>Vous beneficiez de la garantie legale de conformite applicable aux contenus numeriques. '+EDITEUR.societe+' ne saurait etre tenue responsable des pertes de donnees resultant d\u2019une operation que vous avez confirmee, d\u2019une configuration particuliere de votre poste ou de l\u2019action d\u2019un autre programme. Sa responsabilite ne peut exceder les sommes effectivement versees au titre de la licence, sans limiter sa responsabilite en cas de faute lourde, de dol ou d\u2019atteinte aux personnes.</p>'
-  +'<p><strong>11. Assistance et securite</strong><br>L\u2019assistance repond au '+EDITEUR.tel+' et a '+EDITEUR.mail+'. <strong>Aucun collaborateur ne vous demandera jamais vos mots de passe, vos codes de carte bancaire, ni un paiement par carte cadeau.</strong> Si quelqu\u2019un vous appelle en se reclamant d\u2019OptiPC, raccrochez et rappelez le numero ci-dessus.</p>'
+  +'<p><strong>11. Assistance et securite</strong><br>L\u2019assistance repond par e-mail a '+EDITEUR.mail+'. <strong>Aucun collaborateur ne vous demandera jamais vos mots de passe, vos codes de carte bancaire, ni un paiement par carte cadeau.</strong> Si quelqu\u2019un vous appelle en se reclamant d\u2019OptiPC, raccrochez et rappelez le numero ci-dessus.</p>'
   +'<p><strong>12. Droit applicable</strong><br>Le present contrat est regi par le droit des Emirats arabes unis. Ce choix ne peut priver le consommateur residant dans l\u2019Union europeenne de la protection que lui assurent les dispositions imperatives du droit de son pays de residence habituelle, notamment en matiere de retractation, de garantie legale et de protection des donnees. Les conditions generales de vente completes sont consultables dans Parametres, rubrique A propos.</p>';
 }
 
@@ -1786,7 +1800,7 @@ function _rgpdHtml(){
   return ''
   +'<p style="font-size:11px;color:var(--muted);margin-bottom:14px">POLITIQUE DE CONFIDENTIALITE &middot; Version '+CONSENT_VERSION+' du '+EDITEUR.dateCG+'</p>'
   +'<p style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25);border-radius:9px;padding:11px 13px;color:var(--green)"><strong>L\u2019essentiel :</strong> OptiPC analyse votre ordinateur <strong>localement</strong>. La liste de vos fichiers, vos documents et vos photos ne sont jamais envoyes a l\u2019editeur ni a personne d\u2019autre.</p>'
-  +'<p><strong>1. Responsable du traitement</strong><br>'+EDITEUR.societe+_edIdentiteSuite()+'. Contact : '+EDITEUR.mail+' &mdash; '+EDITEUR.tel+'.</p>'
+  +'<p><strong>1. Responsable du traitement</strong><br>'+EDITEUR.societe+_edIdentiteSuite()+'. Contact : '+EDITEUR.mail+'.</p>'
   +'<p><strong>1 bis. Representant dans l\u2019Union europeenne</strong><br>L\u2019editeur est etabli hors de l\u2019Union europeenne mais propose OptiPC a des personnes qui y resident : le RGPD s\u2019applique. Conformement a son article 27, un representant dans l\u2019Union est designe pour recevoir vos demandes : '+_edRepUE()+'.</p>'
   +'<p><strong>2. Ce qui reste sur votre ordinateur</strong><br>Les resultats d\u2019analyse, l\u2019historique d\u2019activite, vos reglages et votre cle de licence sont enregistres uniquement sur votre poste, dans votre dossier utilisateur. Vous pouvez les effacer a tout moment depuis Parametres.</p>'
   +'<p><strong>3. Ce qui est transmis a l\u2019editeur</strong><br>Uniquement si vous activez la version Premium : votre cle de licence, un identifiant technique de l\u2019ordinateur (une empreinte chiffree, qui ne permet pas de vous identifier personnellement), le nom de l\u2019ordinateur, la version de Windows et la version d\u2019OptiPC. Ces informations servent exclusivement a verifier que votre abonnement est valide et a limiter l\u2019usage au nombre de postes souscrits. Lorsqu\u2019une licence ou un essai est actif, le resume des operations d\u2019entretien effectuees (date, type d\u2019operation, espace libere, nombre et nom des menaces ou des logiciels retires) est egalement transmis, afin d\u2019etablir le rapport d\u2019intervention du service d\u2019assistance SecureeTech. Aucun nom ni contenu de fichier personnel n\u2019est transmis.</p>'
@@ -1795,7 +1809,7 @@ function _rgpdHtml(){
   +'<p><strong>6. Duree de conservation</strong><br>Les donnees liees a la licence sont conservees pendant la duree de l\u2019abonnement, puis pendant la duree legale de conservation des pieces comptables. Les donnees locales restent sur votre ordinateur jusqu\u2019a ce que vous les effaciez ou desinstalliez le logiciel.</p>'
   +'<p><strong>7. Destinataires</strong><br>Aucune donnee n\u2019est revendue ni cedee a des fins publicitaires. Seuls interviennent nos prestataires techniques : hebergement du service de licences et prestataire de paiement, tenus par contrat a la confidentialite.</p>'
   +'<p><strong>7 bis. Transferts hors de l\u2019Union europeenne</strong><br>L\u2019editeur etant etabli aux Emirats arabes unis, les donnees liees a votre licence peuvent etre consultees depuis ce pays. Ces transferts sont encadres par les clauses contractuelles types adoptees par la Commission europeenne. Une copie de ces garanties peut etre obtenue en ecrivant a '+EDITEUR.mail+'.</p>'
-  +'<p><strong>8. Vos droits</strong><br>Vous disposez d\u2019un droit d\u2019acces, de rectification, d\u2019effacement, de limitation, d\u2019opposition et de portabilite. Ecrivez a '+EDITEUR.mail+', appelez le '+EDITEUR.tel+', ou adressez-vous au representant mentionne a l\u2019article 1 bis. Vous pouvez aussi saisir l\u2019autorite de protection des donnees de votre pays de residence : en France la CNIL, en Belgique l\u2019APD, au Luxembourg la CNPD.</p>'
+  +'<p><strong>8. Vos droits</strong><br>Vous disposez d\u2019un droit d\u2019acces, de rectification, d\u2019effacement, de limitation, d\u2019opposition et de portabilite. Ecrivez a '+EDITEUR.mail+', ou adressez-vous au representant mentionne a l\u2019article 1 bis. Vous pouvez aussi saisir l\u2019autorite de protection des donnees de votre pays de residence : en France la CNIL, en Belgique l\u2019APD, au Luxembourg la CNPD.</p>'
   +'<p><strong>9. Clients professionnels</strong><br>Si vous utilisez OptiPC dans un cadre professionnel et que l\u2019editeur traite des donnees pour votre compte, un accord de sous-traitance conforme a l\u2019article 28 du RGPD (DPA) est disponible sur simple demande a '+EDITEUR.mail+'.</p>';
 }
 
@@ -2325,7 +2339,7 @@ function showCGU(){
     +_edLigne('Numéro d\'enregistrement fiscal (TRN)',EDITEUR.trn)
     +_edLigne('Gérant',EDITEUR.gerant)
     +_edLigne('Siège social',A)
-    +'&bull; Contact : '+EDITEUR.tel+' — '+EDITEUR.mail+' — '+EDITEUR.site+'</p>'
+    +'&bull; Contact : '+EDITEUR.mail+' — '+EDITEUR.site+'</p>'
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">2. Objet</strong><br>'
     +'Les présentes conditions régissent l\'utilisation du logiciel OptiPC ainsi que la vente des licences Premium par '+EDITEUR.societe+'. L\'installation ou l\'utilisation d\'OptiPC vaut acceptation pleine et entière des présentes conditions. Elles s\'appliquent aux consommateurs au sens du droit de la consommation.</p>'
@@ -2339,18 +2353,18 @@ function showCGU(){
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">5. Version gratuite et version Premium</strong><br>'
     +'La version gratuite est utilisable sans limitation de durée. Elle donne accès à l\'analyse complète, au nettoyage des fichiers inutiles, à l\'optimisation des performances et du démarrage, à la désinstallation de logiciels et à la détection des menaces.<br>'
-    +'La version Premium, obtenue par l\'achat d\'une clé de licence, débloque en outre la suppression et la mise en quarantaine des menaces détectées, le nettoyage avancé, le nettoyage du registre, le nettoyage automatique planifié et l\'assistance téléphonique prioritaire. Le détail des deux versions est présenté dans l\'onglet Paramètres du logiciel.</p>'
+    +'La version Premium, obtenue par l\'achat d\'une clé de licence, débloque en outre la suppression et la mise en quarantaine des menaces détectées, le nettoyage avancé, le nettoyage du registre, le nettoyage automatique planifié et l\'assistance prioritaire par e-mail. Le détail des deux versions est présenté dans l\'onglet Paramètres du logiciel.</p>'
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">6. Licence d\'utilisation</strong><br>'
     +'La licence concédée est personnelle, non exclusive, non cessible et limitée au nombre d\'ordinateurs indiqué lors de l\'achat ('+EDITEUR.dureePro+' sauf mention contraire sur la facture). Elle n\'emporte aucun transfert de propriété intellectuelle : le code, les marques et les éléments graphiques restent la propriété de '+EDITEUR.societe+'.<br>'
     +'Sont interdits la revente, la location, le partage public de la clé, la décompilation hors des cas prévus par la loi et toute tentative de contournement du mécanisme de licence, sous peine de résiliation immédiate et sans remboursement.</p>'
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">7. Prix, commande et paiement</strong><br>'
-    +(P?('Le prix de la licence Premium est de <strong style="color:var(--text)">'+P+'</strong> toutes taxes comprises. '):'Le prix en vigueur de la licence Premium est communiqué avant toute commande, par téléphone au '+EDITEUR.tel+' ou sur '+EDITEUR.site+'. ')
+    +(P?('Le prix de la licence Premium est de <strong style="color:var(--text)">'+P+'</strong> toutes taxes comprises. '):'Le prix en vigueur de la licence Premium est communiqué avant toute commande, sur '+EDITEUR.site+'. ')
     +'Les prix sont exprimés en euros, toutes taxes comprises. Le paiement s\'effectue en une fois, par un prestataire de paiement sécurisé : '+EDITEUR.societe+' n\'a jamais accès au numéro complet de votre carte bancaire. Une facture est adressée par courrier électronique. La clé de licence est délivrée par courrier électronique dès l\'encaissement, en principe sous 24 heures ouvrées.</p>'
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">8. Droit de rétractation</strong><br>'
-    +'S\'agissant d\'un contrat à distance, le consommateur dispose d\'un délai de quatorze (14) jours calendaires à compter de la conclusion du contrat pour se rétracter, sans avoir à se justifier, en écrivant à '+EDITEUR.mail+' ou en appelant le '+EDITEUR.tel+'.<br>'
+    +'S\'agissant d\'un contrat à distance, le consommateur dispose d\'un délai de quatorze (14) jours calendaires à compter de la conclusion du contrat pour se rétracter, sans avoir à se justifier, en écrivant à '+EDITEUR.mail+'.<br>'
     +'Toutefois, la clé de licence constitue un contenu numérique fourni immédiatement : si vous demandez expressément son envoi avant la fin du délai et reconnaissez perdre de ce fait votre droit de rétractation, celui-ci ne peut plus être exercé une fois la clé transmise. À défaut d\'un tel accord exprès, le droit de rétractation reste entier et le remboursement intervient dans les quatorze jours suivant la demande, par le même moyen de paiement.</p>'
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">9. Garantie légale</strong><br>'
@@ -2370,14 +2384,14 @@ function showCGU(){
     +'Conformément au RGPD, vous disposez d\'un droit d\'accès, de rectification, d\'effacement, de limitation, d\'opposition et de portabilité, en écrivant à '+EDITEUR.mail+'. Vous pouvez également saisir l\'autorité de protection des données de votre pays de résidence, en France la CNIL.</p>'
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">13. Assistance</strong><br>'
-    +'L\'assistance est joignable au '+EDITEUR.tel+' et à '+EDITEUR.mail+'. <strong style="color:var(--text)">Aucun collaborateur ne vous demandera jamais vos mots de passe, vos codes de carte bancaire ni un paiement par carte cadeau.</strong> En cas d\'appel suspect se réclamant d\'OptiPC ou de '+EDITEUR.marque+', raccrochez et rappelez le numéro ci-dessus.</p>'
+    +'L\'assistance est joignable par e-mail à '+EDITEUR.mail+'. <strong style="color:var(--text)">Aucun collaborateur ne vous demandera jamais vos mots de passe, vos codes de carte bancaire ni un paiement par carte cadeau.</strong> En cas d\'appel suspect se réclamant d\'OptiPC ou de '+EDITEUR.marque+', raccrochez et rappelez le numéro ci-dessus.</p>'
 
     +'<p style="margin-bottom:11px"><strong style="color:var(--text)">14. Modification des conditions</strong><br>'
     +'L\'éditeur peut faire évoluer les présentes conditions, notamment pour tenir compte d\'évolutions légales ou fonctionnelles. La version applicable à une commande est celle en vigueur au jour de celle-ci.</p>'
 
     +'<p style="margin-bottom:4px"><strong style="color:var(--text)">15. Droit applicable et litiges</strong><br>'
     +'Les présentes conditions sont soumises au droit des Émirats arabes unis. Ce choix ne peut toutefois pas priver le consommateur résidant dans l\'Union européenne de la protection que lui assurent les dispositions impératives du droit de son pays de résidence habituelle : droit de rétractation, garantie légale de conformité et protection des données personnelles restent pleinement applicables.<br>'
-    +'En cas de difficulté, contactez d\'abord l\'assistance au '+EDITEUR.tel+' : une solution amiable est recherchée en priorité. À défaut d\'accord, le consommateur conserve la faculté de saisir les juridictions compétentes de son lieu de résidence.</p>'
+    +'En cas de difficulté, contactez d\'abord l\'assistance à '+EDITEUR.mail+' : une solution amiable est recherchée en priorité. À défaut d\'accord, le consommateur conserve la faculté de saisir les juridictions compétentes de son lieu de résidence.</p>'
     +'</div>'
     +'<div class="modal-btns" style="margin-top:16px"><button class="modal-btn-cancel" onclick="document.getElementById(\'_cgu\').remove()">Fermer</button></div></div>';
   document.body.appendChild(el);

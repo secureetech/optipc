@@ -133,7 +133,7 @@ namespace OptiPC
             {
                 Log.Error("Ouverture de la fenetre", ex);
                 _form = null;
-                MessageBox.Show("OptiPC n'a pas pu ouvrir sa fenêtre.\n\n" + ex.Message + "\n\nAppelez SecureeTech au 05 54 54 23 43, nous réglons cela avec vous.", "OptiPC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("OptiPC n'a pas pu ouvrir sa fenêtre.\n\n" + ex.Message + "\n\nÉcrivez-nous à support@secureetech.com, nous réglons cela avec vous.", "OptiPC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
