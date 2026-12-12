@@ -1104,13 +1104,13 @@ function Get-OptiScoreHistory {
 # ─── ECRIRE AU SUPPORT (12/12/2026 : remplace le rappel par un technicien) ────
 # Le message arrive dans le CRM (onglet Prospects) + copie a support@secureetech.com.
 
-function Send-OptiSupportMessage($prenom, $email, $sujet, $message){
+function Send-OptiSupportMessage($prenom, $email, $sujet, $message, $age = '', $telephone = ''){
     $mail = ([string]$email).Trim()
     if($mail -notmatch '^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$'){ return @{ok=$false;msg='Adresse e-mail invalide'} }
     $mid = ''; try{ $mid = Get-MachineFingerprint }catch{}
     $ver = ''; try{ $ver = [string](Get-OptiPCVersion) }catch{}
     $pro = $false; try{ $pro = [bool](Test-IsPro) }catch{}
-    $body = @{prenom=[string]$prenom;email=$mail;sujet=[string]$sujet;message=[string]$message;produit='optipc';version=$ver;machine=$mid;premium=$pro;pc=$env:COMPUTERNAME}
+    $body = @{prenom=[string]$prenom;email=$mail;sujet=[string]$sujet;message=[string]$message;age=[string]$age;telephone=[string]$telephone;produit='optipc';version=$ver;machine=$mid;premium=$pro;pc=$env:COMPUTERNAME}
     try{
         $r = Invoke-OptiPCWeb ((Get-OptiPCCrmBase) + '/api/message-support') 'POST' $body 30
         if($r.ok){ $m = 'Message envoye : nous vous repondons par e-mail.'; try{ if($r.data.msg){ $m = [string]$r.data.msg } }catch{}; return @{ok=$true;msg=$m} }

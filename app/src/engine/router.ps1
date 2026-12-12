@@ -173,7 +173,7 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/restorepoint$"    { $r = New-OptiRestorePoint ([string]$b.desc); break }
             "^/api/restore/open$"    { $r = Open-OptiRestoreUI; break }
             "^/api/score/history$"   { $r = Get-OptiScoreHistory; break }
-            "^/api/support$"         { $r = Send-OptiSupportMessage ([string]$b.prenom) ([string]$b.email) ([string]$b.sujet) ([string]$b.message); break }
+            "^/api/support$"         { $r = Send-OptiSupportMessage ([string]$b.prenom) ([string]$b.email) ([string]$b.sujet) ([string]$b.message) ([string]$b.age) ([string]$b.telephone); break }
             "^/api/browsers/hijack$"  { $r = Get-OptiBrowserHijack; break }
             "^/api/tune$"             { $r = Get-OptiTune; break }
             "^/api/tune/apply$"       { $r = Invoke-OptiTune @($b.ids); break }

@@ -577,6 +577,10 @@
     <label class="trial-lbl">Prénom<input class="inp" id="cb-prenom" autocomplete="given-name"></label>
     <label class="trial-lbl">Votre e-mail<input class="inp" id="cb-email" type="email" autocomplete="email" placeholder="nom@exemple.fr"></label>
   </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
+    <label class="trial-lbl">Votre âge<select class="inp" id="cb-age" onchange="supportAge()"><option value="">Choisissez…</option><option value="-18">Moins de 18 ans</option><option value="18-34">18 à 34 ans</option><option value="35-54">35 à 54 ans</option><option value="55-64">55 à 64 ans</option><option value="65+">65 ans et plus</option></select></label>
+    <label class="trial-lbl" id="cb-tel-l" style="display:none">Votre téléphone<input class="inp" id="cb-tel" type="tel" autocomplete="tel" placeholder="Un technicien vous rappelle"></label>
+  </div>
   <label class="trial-lbl">Sujet<select class="inp" id="cb-sujet"><option>Mon PC est lent</option><option>J'ai un virus ou une alerte</option><option>Une question sur Premium</option><option>Activer ma licence</option><option>Autre</option></select></label>
   <label class="trial-lbl">Votre message<textarea class="inp" id="cb-texte" rows="4" style="resize:vertical;min-height:92px;font-family:inherit" placeholder="Expliquez-nous en quelques mots…"></textarea></label>
   <div id="cb-msg" style="font-size:13px;font-weight:700;margin-bottom:10px"></div>
