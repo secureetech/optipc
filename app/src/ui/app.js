@@ -1205,12 +1205,14 @@ function _setFreeUI(){
   if(window._lastScanData){ _qcSel=null; renderQuickClean(); }
   if(_scanR){ buildIssues(); renderIssues(); }
   if(_space){ _spRendered=null; renderSpace(); }
+  if(typeof _refreshSecRes==='function')_refreshSecRes();
 }
 // Date de fin de la licence (26/10/2026) : ISO (2027-10-26T...) ou JJ/MM/AAAA selon la machine
 function finLicence(s){ s=String(s||'').trim(); if(!s) return null; let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return new Date(+m[1],+m[2]-1,+m[3],12); m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return new Date(+m[3],+m[2]-1,+m[1],12); const d=new Date(s); return isNaN(d)?null:d; }
 function joursRestants(f){ const t=new Date(); t.setHours(12,0,0,0); return Math.round((f-t)/864e5); }
 function _setProUI(info){
   const trial=info&&info.trial;
+  { const g=$('pro-gate-ov'); if(g)g.classList.remove('show'); }
   const tp=$('tb-prem'); if(tp){ tp.classList.add('is-on'); tp.querySelector('span').textContent=trial?'Essai Premium':'Premium actif'; tp.onclick=()=>goSec('params'); }
   const t=$('sb-prem-title'); if(t)t.textContent=trial?'Essai Premium en cours':'Premium actif';
   const spp=$('sb-prem-price'); if(spp)spp.style.display=trial?'':'none';
@@ -1236,6 +1238,7 @@ function _setProUI(info){
   if(window._lastScanData){ _qcSel=null; renderQuickClean(); }
   if(_scanR){ buildIssues(); renderIssues(); }
   if(_space){ _spRendered=null; renderSpace(); }
+  if(typeof _refreshSecRes==='function')_refreshSecRes();
 }
 function renderPlanCompare(){
   const el=$('plan-compare'); if(!el)return;

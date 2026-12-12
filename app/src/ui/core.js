@@ -763,7 +763,12 @@ function threatImpact(t){
   if(t.sev==='high')return THREAT_IMPACT['Suspect'];
   return '';
 }
-function _showRes(data){
+/* 12/12/2026 : le résultat est gardé pour être réaffiché quand Premium s'active (clé, essai) :
+   avant, les boutons « Supprimer / Quarantaine » restaient verrouillés jusqu'au redémarrage d'OptiPC. */
+let _lastSecRes=null;
+function _refreshSecRes(){ if(_lastSecRes)_showRes(_lastSecRes,true); }
+function _showRes(data,silent){
+  _lastSecRes=data;
   const z=document.getElementById('prot-scan-zone');if(!z)return;
   const th=data.threats||[],sc=data.score||0,dur=data.duration||'?',fi=data.files||0;
   const scCol=sc>=80?'var(--green)':sc>=60?'var(--orange)':'var(--red)';
@@ -780,8 +785,8 @@ function _showRes(data){
       +'<div class="scan-res-clean-title">PC propre : aucune menace detectee</div>'
       +'<div class="scan-res-clean-sub">Aucun signe d infection, de logiciel espion ou de programme indesirable</div>'
       +'</div></div>';
-    if(notifOn('notifScan'))toast('PC propre - Score : '+sc+'/100','ok');
-    addLog('Analyse terminee : aucune menace (score '+sc+')');
+    if(!silent){ if(notifOn('notifScan'))toast('PC propre - Score : '+sc+'/100','ok');
+    addLog('Analyse terminee : aucune menace (score '+sc+')'); }
     return;
   }
   const so={critical:0,high:1,medium:2,low:3};
@@ -834,8 +839,8 @@ function _showRes(data){
       +ac+'</div>';
   }).join('')+'</div>';
   z.innerHTML='<div class="scan-res-wrap">'+stats+note+thrH+'</div>';
-  if(notifOn('notifThreat'))toast(th.length+' menace(s) - Score : '+sc+'/100','err');
-  addLog('Analyse : '+th.length+' menace(s), score '+sc);
+  if(!silent){ if(notifOn('notifThreat'))toast(th.length+' menace(s) - Score : '+sc+'/100','err');
+  addLog('Analyse : '+th.length+' menace(s), score '+sc); }
   loadSecStatus();
 }
 async function runMalwareScan(){startFullScan('quick');}
