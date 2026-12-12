@@ -1195,7 +1195,7 @@ async function sendSupport(){
   if(!prenom)return err('Indiquez votre prénom.');
   if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email))return err('Indiquez votre adresse e-mail : c’est là que nous vous répondons.');
   if(!age)return err('Choisissez votre âge.');
-  if(_SENIOR(age)&&!/^\+?[\d\s.\-()]{9,20}$/.test(telephone))return err('Indiquez votre numéro de téléphone : un technicien vous rappelle.');
+  if(_SENIOR(age)&&!/^\+?[\d\s.\-()]{9,20}$/.test(telephone))return err('Indiquez votre numéro de téléphone.');
   if(message.length<5)return err('Écrivez votre message en quelques mots.');
   b.disabled=true; b.textContent='Envoi…';
   try{ const r=await API.post('/api/support',{prenom,nom,email,sujet,message,age,telephone},45000); m.style.color=r.ok?'var(--green)':'var(--red)'; m.textContent=r.msg||'';
