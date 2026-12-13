@@ -1142,6 +1142,14 @@ function Invoke-OptiScheduleTick {
             $dayOk = ($sc.frequency -eq 'daily') -or ($now.DayOfWeek -eq [DayOfWeek]::Monday)
             if($dayOk -and $now -ge $tgt -and $last.Date -lt $now.Date){ $run = $true; $raison = "$($sc.frequency) $($sc.time)" }
         }
+        elseif($sc.frequency -eq 'monthly'){
+            # Une fois par mois : le 1er a l'heure prevue. Si le PC etait eteint,
+            # le nettoyage se fait au prochain demarrage du mois (tant qu'il n'a
+            # pas deja tourne depuis le 1er).
+            $t = [datetime]::ParseExact([string]$sc.time, 'HH:mm', $null)
+            $firstOfMonth = Get-Date -Day 1 -Hour $t.Hour -Minute $t.Minute -Second 0
+            if($now -ge $firstOfMonth -and $last -lt $firstOfMonth){ $run = $true; $raison = "mensuel $($sc.time)" }
+        }
         if(-not $run){ return @{ran=$false} }
         # Le nettoyage planifie est une fonction Premium.
         if(-not (Test-IsPro)){ Write-OptiSchedLog 'SKIP : version gratuite'; return @{ran=$false;reason='free'} }
@@ -1376,6 +1384,8 @@ function Invoke-OptiNudgeCheck {
 }
 
 function Register-OptiStartup($exe){
+    # Nettoyage mensuel propose actif par defaut (une seule fois, cf. la fonction).
+    try{ Initialize-OptiSchedule }catch{}
     $e = [string]$exe
     if(-not $e -or -not (Test-Path -LiteralPath $e)){ return @{ok=$false} }
     try{
