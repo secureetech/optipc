@@ -62,8 +62,8 @@ const EDITEUR={
   site      : 'secureetech.com',
   versionCG : '1.1',
   dateCG    : '14 septembre 2026',
-  prixPro   : '',            /* ← ex. '49,90 €'. Si vide, l'app invite simplement à appeler. */
-  dureePro  : 'Abonnement, 1 ordinateur'
+  prixPro   : '',            /* ← ex. '79,90 €'. Si vide, l'app invite simplement à appeler. */
+  dureePro  : 'Licence annuelle, 2 appareils'
 };
 function _edAdresse(){ return EDITEUR.adresse ? EDITEUR.adresse : EDITEUR.ville; }
 /* Suite de l'identite de l'editeur (forme juridique, registre, TRN, siege).
@@ -86,9 +86,10 @@ function _edRepUE(){
 
 /* Achat direct (10/11/2026) : le logiciel ouvre la page de paiement Stripe,
    sans passer par la page du site (où le client cherchait les prix). */
-/* Une seule formule depuis le 04/12/2026 : Premium 49,90 € par an. */
-const BUY_LINKS={
-  an:'https://buy.stripe.com/7sY5kE5HHfOM7bebXK7AL2K'
+/* Une seule formule : Premium par an, prix lu sur le serveur (79,90 € depuis le 13/12/2026). */
+const BUY_LINKS={  /* 13/12/2026 : le serveur redirige vers la page de paiement du prix en cours */
+  mois:'https://api.secureetech.com/v1/acheter/optipc',
+  an:'https://api.secureetech.com/v1/acheter/optipc'
 };
 /* Version des documents juridiques. En l'incrementant, tous les clients
    devront accepter a nouveau au prochain lancement. */

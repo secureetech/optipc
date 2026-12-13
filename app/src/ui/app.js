@@ -25,9 +25,26 @@ try{ window.chrome.webview.addEventListener('message',e=>{ const m=e.data||{}; i
 })();
 
 /* ── Prix et identité ──────────────────────────────────────────────── */
-EDITEUR.prixPro='49,90 € par an';
-EDITEUR.dureePro='Licence annuelle, 1 ordinateur';
-const PRICES={year:'49,90 €'};
+EDITEUR.prixPro='79,90 € par an';
+EDITEUR.dureePro='Licence annuelle, 2 appareils';
+const PRICES={year:'79,90 €'};
+/* Prix lu sur le serveur (13/12/2026) : un changement de prix ne demande plus de nouvelle version.
+   Sans internet, on garde le dernier prix reçu (ou 79,90 €). */
+function _appliquerPrix(p){
+  if(!p||!/^\d{1,4},\d{2} €$/.test(p)) return;
+  PRICES.year=p; EDITEUR.prixPro=p+' par an';
+  document.querySelectorAll('.px-optipc').forEach(e=>{ e.textContent=p; });
+}
+(function chargerPrix(){
+  try{ _appliquerPrix(localStorage.getItem('optipc_prix')); }catch(e){}
+  try{
+    const c=new AbortController(); setTimeout(()=>c.abort(),6000);
+    fetch('https://api.secureetech.com/v1/prix',{signal:c.signal,cache:'no-store'}).then(r=>r.json()).then(j=>{
+      const p=j&&j.produits&&j.produits.optipc&&j.produits.optipc.prix;
+      if(p){ _appliquerPrix(p); try{ localStorage.setItem('optipc_prix',p); }catch(e){} }
+    }).catch(()=>{});
+  }catch(e){}
+})();
 // Limites de la version gratuite (27/10/2026) : le moteur répond {premium:true, quota:'startup'|'uninstall'}
 (function(){ try{ const post=API.post; const MSG={startup:'La version gratuite permet de retirer 2 programmes du démarrage. Passez en Premium pour alléger complètement le démarrage de Windows.',uninstall:'La version gratuite permet 3 désinstallations par mois. Passez en Premium pour désinstaller sans limite.'}; API.post=async function(u,b,t){ const r=await post.call(API,u,b,t); try{ if(r&&r.premium&&!_isPro){ showProGate(MSG[r.quota]||'Cette fonction est incluse dans Premium.'); } }catch(e){} return r; }; }catch(e){} })();
 function ouvrirLien(u){ try{ window.open(u,'_blank'); toast('Ouverture dans votre navigateur…','ok'); }catch(e){} }
