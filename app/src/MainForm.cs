@@ -169,6 +169,19 @@ namespace OptiPC
             catch { }
         }
 
+        /// <summary>Ouvre la rubrique demandee par une alerte (ex. Reseau pour la protection Wi-Fi).</summary>
+        public void OpenPendingSection()
+        {
+            try
+            {
+                var sec = _app.PendingSection;
+                if (string.IsNullOrEmpty(sec) || _web == null || _web.CoreWebView2 == null) return;
+                _app.PendingSection = null;
+                _web.CoreWebView2.PostWebMessageAsJson("{\"cmd\":\"section\",\"name\":\"" + sec.Replace("\"", "") + "\"}");
+            }
+            catch { }
+        }
+
         /// <summary>Previent l'interface que des elements attendent une suppression forcee (clic droit).</summary>
         public void NotifyForceQueue()
         {
@@ -322,7 +335,7 @@ namespace OptiPC
                     Log.Write("WebView2 ProcessFailed : " + e.ProcessFailedKind);
                     try { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) core.Reload(); } catch { }
                 };
-                core.NavigationCompleted += (s2, e2) => { _lastState = FormWindowState.Normal; PostMaxState(); };
+                core.NavigationCompleted += (s2, e2) => { _lastState = FormWindowState.Normal; PostMaxState(); OpenPendingSection(); };
                 core.Navigate("https://" + Host + "/index.html");
             }
             catch (Exception ex)

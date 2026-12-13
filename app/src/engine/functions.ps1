@@ -4246,7 +4246,7 @@ function Test-UnderSelfDir($path){
 }
 
 function Get-SettingsFile { "$env:LOCALAPPDATA\OptiPC\settings.json" }
-function Get-SettingsKeys { @('notifPro','notifClean','notifScan','notifLogon','notifThreat','sounds','openAtLogon') }
+function Get-SettingsKeys { @('notifPro','notifClean','notifScan','notifLogon','notifThreat','sounds','openAtLogon','wifiGuard') }
 function Get-ConsentFile { "$env:LOCALAPPDATA\OptiPC\consent.json" }
 function Get-ConsentStatus {
     $f = Get-ConsentFile
@@ -4651,7 +4651,7 @@ function Install-OptiPCUpdate($url, $expectedSha) {
 }
 
 function Get-OptiSettings {
-    $def = @{notifPro=$true;notifClean=$true;notifScan=$true;notifLogon=$false;notifThreat=$true;sounds=$true;openAtLogon=$false}
+    $def = @{notifPro=$true;notifClean=$true;notifScan=$true;notifLogon=$false;notifThreat=$true;sounds=$true;openAtLogon=$false;wifiGuard=$true}
     $f = Get-SettingsFile
     if(-not(Test-Path $f)){ return $def }
     try{

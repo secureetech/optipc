@@ -167,6 +167,9 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/perf2$"           { $r = Get-OptiPerf2; break }
             "^/api/network$"         { $r = Get-OptiNetwork ([bool]$b.force); break }
             "^/api/network/speed$"   { $r = Invoke-OptiSpeedTest; break }
+            "^/api/wifiguard$"       { $r = Get-OptiWifiGuardStatus; break }
+            "^/api/wifiguard/trust$" { $r = Set-OptiWifiGuardTrust $b.mac $b.net; break }
+            "^/api/wifiguard/dns$"   { $r = Reset-OptiDns; break }
             "^/api/softupdates$"     { $r = Get-OptiSoftUpdates ([bool]$b.force); break }
             "^/api/softupdates/install$" { $r = Invoke-OptiSoftUpdate ([string]$b.id); break }
             "^/api/restorepoints$"   { $r = Get-OptiRestorePoints; break }

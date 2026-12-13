@@ -136,7 +136,7 @@ function showSec(name,el){
   if(name==='protect'){ loadSecStatus(); loadAccessStatus(); if(first&&!window._brw)loadBrowserHijack(); else if(window._brw)renderBrowserHijack(window._brw); }
   if(name==='apps'){ if(first){ loadApps(); loadStartup(); if(!window._softUpd&&!_liteOn())loadSoftUpdatesCount(); } else appCounts(); }   // PC leger : la recherche des mises a jour (lourde) attend que le client ouvre l'onglet
   if(name==='health'){ loadHealth(false); loadDiskInfo(); if(first)loadSysInfo(); }
-  if(name==='network'){ if(first)loadNetwork(false); }
+  if(name==='network'){ if(first)loadNetwork(false); loadWifiGuard(); }
   if(name==='tools'){ loadTune(); loadQuarantine(); loadIgnored(); loadRestorePoints(); loadWinOld(); const adv=$('adv-card'); if(adv&&!adv._hooked){ adv._hooked=true; adv.addEventListener('toggle',()=>{ if(adv.open&&!adv._loaded){ adv._loaded=true; loadRam(); loadPowerPlans(); loadServices(); loadVirtMem(); } }); } }
   if(name==='params'){ renderPlanCompare(); loadScheduleStatus(); loadNotifSetting(); syncSettingsUI(); }
 }
@@ -1162,6 +1162,7 @@ async function checkForceQueue(){
   showConfirm(_forcePending.length>1?'Supprimer définitivement ces '+_forcePending.length+' éléments ?':'Supprimer définitivement ?',list+'<br><br>Les programmes qui les utilisent seront arrêtés. Action irréversible.',()=>{ const p=_forcePending; _forcePending=[]; _doForceDelete(p); });
 }
 try{ window.chrome.webview.addEventListener('message',e=>{ if((e.data||{}).cmd==='forcequeue')checkForceQueue(); }); }catch(e){}
+try{ window.chrome.webview.addEventListener('message',e=>{ const m=e.data||{}; if(m.cmd==='section'&&m.name){ const b=document.querySelector('.sb-item[data-sec="'+m.name+'"]'); setTimeout(()=>showSec(m.name,b),300); } }); }catch(e){}
 function setTelemetry(on){ setAccess('tel',on); const s=$('tel-sub'); if(s)s.textContent=on?'Données envoyées à Microsoft':'Télémétrie désactivée'; }
 
 /* Rapport technicien (impression ou PDF) */
@@ -1487,4 +1488,46 @@ function showUpdatePrompt(u){
   try{ if(sessionStorage.getItem('optipc_upd_asked')===u.version)return; sessionStorage.setItem('optipc_upd_asked',u.version); }catch(e){}
   showConfirm('🎉 Nouvelle version d’OptiPC : '+esc(u.version),(u.notes?esc(u.notes)+'<br><br>':'')+'L’installation prend moins d’une minute. OptiPC se ferme puis redémarre tout seul, vos réglages et votre licence sont conservés.',()=>installUpdate());
   setTimeout(()=>{ const ok=document.getElementById('_mokbtn'); if(ok)ok.textContent='Installer maintenant'; const c=document.getElementById('_mcancelbtn'); if(c)c.textContent='Plus tard'; },30);
+}
+
+// ── Protection Wi-Fi (surveillance en arrière-plan, Premium) ──
+let _wg=null;
+function wgAgo(iso){ if(!iso)return 'jamais'; const d=(Date.now()-new Date(iso).getTime())/60000; if(!(d>=0))return '--'; if(d<1)return 'à l’instant'; if(d<60)return 'il y a '+Math.round(d)+' min'; if(d<1440)return 'il y a '+Math.round(d/60)+' h'; return 'le '+new Date(iso).toLocaleDateString('fr-FR'); }
+async function loadWifiGuard(){
+  try{ _wg=await API.get('/api/wifiguard',20000); }catch(e){ return; }
+  renderWifiGuard();
+}
+function renderWifiGuard(){
+  const d=_wg; if(!d||!d.ok)return;
+  const on=!!(d.enabled&&d.pro);
+  const t=$('tog-wifi-guard'); if(t)t.checked=on;
+  const c=$('wg-card'); if(c)c.classList.toggle('off',!on);
+  const b=$('wg-badge'); if(b){ b.style.display=on?'':'none'; }
+  $('wg-last').textContent=!d.pro?'🔒 Protection Wi-Fi incluse dans Premium':(on?'Dernière vérification : '+wgAgo(d.lastCheck):'Protection désactivée');
+  $('wg-known').textContent=d.pro&&d.known?d.known+' appareils connus':'';
+  const evs=(d.events||[]).filter(e=>e&&e.text&&(Date.now()-new Date(e.date).getTime())<7*864e5).slice(0,3);
+  $('wg-events').innerHTML=(!d.pro?'':evs.map((e,i)=>'<div class="wg-ev '+(e.level==='crit'?'crit':'warn')+'"><div style="flex:1;min-width:0"><div style="font-weight:700">'+({gateway:'Alerte sur votre box',dns:'DNS modifiés',open:'Wi-Fi non protégé',device:'Nouvel appareil'}[e.kind]||'Alerte')+' <span class="muted" style="font-weight:500;font-size:12px">· '+wgAgo(e.date)+'</span></div><div>'+esc(e.text)+'</div>'
+    +(e.kind==='dns'?'<div class="wg-acts"><button class="btn-su btn-primary" onclick="wgResetDns(this)">Remettre les DNS comme avant</button></div>':'')
+    +(e.kind==='gateway'?'<div class="wg-acts"><button class="btn-su btn-ghost" onclick="wgTrust('+i+')">C’est normal (nouvelle box ou répéteur)</button><button class="btn-su btn-red" onclick="devUnknown()">Que faire ?</button></div>':'')
+    +(e.kind==='device'?'<div class="wg-acts"><button class="btn-su btn-ghost" onclick="loadNetwork(true)">Voir les appareils</button><button class="btn-su btn-red" onclick="devUnknown()">Je ne le connais pas</button></div>':'')
+    +'</div></div>').join(''));
+}
+async function setWifiGuard(el){
+  if(!_isPro){ el.checked=false; showProGate('La protection Wi-Fi surveille votre box en permanence. Elle est incluse dans Premium.'); return; }
+  await setNotif('wifiGuard',el.checked);
+  if(_wg){ _wg.enabled=el.checked; renderWifiGuard(); }
+  toast(el.checked?'Protection Wi-Fi activée':'Protection Wi-Fi désactivée','ok');
+}
+async function wgTrust(i){
+  const e=(_wg&&_wg.events||[]).filter(e=>e&&e.text&&(Date.now()-new Date(e.date).getTime())<7*864e5)[i]; if(!e)return;
+  try{ await API.post('/api/wifiguard/trust',{mac:e.mac,net:e.net},20000); toast('Adresse de la box acceptée','ok'); }catch(err){}
+  loadWifiGuard();
+}
+async function wgResetDns(btn){
+  if(!_isPro){ showProGate('La réparation des DNS est incluse dans Premium.'); return; }
+  btn.disabled=true; btn.textContent='Réparation…';
+  let r=null; try{ r=await API.post('/api/wifiguard/dns',{},60000); }catch(e){}
+  if(r&&r.success){ toast('DNS remis comme avant','ok'); try{ addLog('DNS remis en automatique (protection Wi-Fi)',{}); }catch(e){} }
+  else { toast('Réparation impossible','err'); btn.disabled=false; btn.textContent='Remettre les DNS comme avant'; }
+  loadWifiGuard();
 }

@@ -2298,7 +2298,7 @@ async function stopScan(){
   try{ await API.post('/api/scanner/stop',{},15000); }catch(e){}
 }
 let _notifPro=true;
-let _settings={notifPro:true,notifClean:true,notifScan:true,notifLogon:false,notifThreat:true,sounds:true,openAtLogon:false};
+let _settings={notifPro:true,notifClean:true,notifScan:true,notifLogon:false,notifThreat:true,sounds:true,openAtLogon:false,wifiGuard:true};
 const NOTIF_TOGGLES={notifPro:'tog-notif-pro',notifClean:'tog-notif-clean',notifScan:'tog-notif-scan',notifThreat:'tog-notif-threat',notifLogon:'tog-notif-startup',sounds:'tog-sounds',openAtLogon:'tog-open-startup'};
 function notifOn(k){ return _settings[k]!==false; }
 async function loadNotifSetting(){

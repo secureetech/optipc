@@ -148,4 +148,41 @@ jobs:
           $tick = Invoke-OptiScheduleTick
           if(Test-Path "$env:LOCALAPPDATA\OptiPC\schedule.json"){ throw "Mensuel active sans Premium" }
           Write-Host "Nettoyage mensuel : OK"
+          # Protection Wi-Fi : vrai reseau du serveur, puis cas simules (fausse box, DNS detournes, Wi-Fi ouvert).
+          function Test-IsPro { $true }
+          Remove-Item (Get-OptiWifiGuardFile) -Force -EA SilentlyContinue
+          $real = Get-OptiWifiGuardNet
+          Write-Host ("Reseau reel : " + $real.key + " | box " + $real.gwMac + " | DNS " + ($real.dns -join ','))
+          $r0 = Invoke-OptiWifiGuard $false
+          if($r0.show){ throw "Alerte au premier passage" }
+          $st = Get-OptiWifiGuardStatus
+          if(-not $st.ok -or -not $st.enabled){ throw "Statut Wi-Fi invalide" }
+          function Get-OptiWifiGuardNet { $script:fake }
+          function Reset-Wg { $g = Read-OptiWifiGuard; $g.lastLight = ''; $g.lastFull = (Get-Date -Format s); Save-OptiWifiGuard $g }
+          $script:fake = @{key='wifi:Maison|192.168.1.254';ssid='Maison';gw='192.168.1.254';gwMac='AA-AA-AA-AA-AA-01';dups=@();dns=@('192.168.1.254');wifi=@{connected=$true;level='ok'};idx=1}
+          Reset-Wg; if((Invoke-OptiWifiGuard $false).show){ throw "Alerte sur un nouveau reseau" }
+          $script:fake.gwMac = 'BB-BB-BB-BB-BB-02'; $script:fake.dups = @('192.168.1.23')
+          Reset-Wg; $a = Invoke-OptiWifiGuard $false
+          if(-not $a.show -or $a.title -notmatch 'box'){ throw "Fausse box non detectee" }
+          Reset-Wg; if((Invoke-OptiWifiGuard $false).show){ throw "Alerte box repetee" }
+          $ev = @((Get-OptiWifiGuardStatus).events | Where-Object { $_.kind -eq 'gateway' })[0]
+          [void](Set-OptiWifiGuardTrust $ev.mac $ev.net)
+          if(@((Read-OptiWifiGuard).nets['wifi:Maison|192.168.1.254'].gw) -notcontains 'BB-BB-BB-BB-BB-02'){ throw "Box acceptee non retenue" }
+          $script:fake.gwMac = 'CC-CC-CC-CC-CC-03'; $script:fake.dups = @()
+          Reset-Wg; if((Invoke-OptiWifiGuard $false).show){ throw "Repeteur sans doublon signale" }
+          $script:fake.dns = @('45.83.12.9')
+          Reset-Wg; $a = Invoke-OptiWifiGuard $false
+          if(-not $a.show -or $a.title -notmatch 'DNS'){ throw "DNS detournes non detectes" }
+          $script:fake.dns = @('192.168.1.254','8.8.8.8')
+          Reset-Wg; if((Invoke-OptiWifiGuard $false).show){ throw "DNS normaux signales" }
+          $script:fake = @{key='wifi:Gare|10.0.0.1';ssid='Gare';gw='10.0.0.1';gwMac='DD-DD-DD-DD-DD-04';dups=@();dns=@('10.0.0.1');wifi=@{connected=$true;level='crit'};idx=1}
+          Reset-Wg; $a = Invoke-OptiWifiGuard $false
+          if(-not $a.show -or $a.title -notmatch 'non protege'){ throw "Wi-Fi ouvert non signale" }
+          Reset-Wg; if((Invoke-OptiWifiGuard $false).show){ throw "Wi-Fi ouvert signale deux fois" }
+          [void](Set-OptiSettings ([pscustomobject]@{wifiGuard=$false}))
+          Reset-Wg; $script:fake.gwMac='EE-EE-EE-EE-EE-05'; $script:fake.dups=@('10.0.0.7')
+          if((Invoke-OptiWifiGuard $false).show){ throw "Alerte alors que la protection est coupee" }
+          [void](Set-OptiSettings ([pscustomobject]@{wifiGuard=$true}))
+          Write-Host ("Evenements : " + @((Get-OptiWifiGuardStatus).events).Count)
+          Write-Host "Protection Wi-Fi : OK"
           Write-Host "TOUT EST BON"

@@ -28,6 +28,9 @@ namespace OptiPC
         bool _quitting;
         int _tickBusy;
         bool _balloonOpensWindow;
+        string _balloonSection;
+        /// <summary>Rubrique a ouvrir des que l'interface est chargee (clic sur une alerte).</summary>
+        public string PendingSection;
         DateTime _nextSchedule = DateTime.Now.AddSeconds(5);
         DateTime _nextNudge = DateTime.Now.AddMinutes(10);
         EventWaitHandle _showEvent;
@@ -48,8 +51,8 @@ namespace OptiPC
             menu.Items.Add("Quitter OptiPC", null, (s, e) => Quit());
             _tray.ContextMenuStrip = menu;
             _tray.DoubleClick += (s, e) => ShowMain();
-            _tray.BalloonTipClicked += (s, e) => { if (_balloonOpensWindow) ShowMain(); _balloonOpensWindow = false; };
-            _tray.BalloonTipClosed += (s, e) => _balloonOpensWindow = false;
+            _tray.BalloonTipClicked += (s, e) => { if (_balloonOpensWindow) { PendingSection = _balloonSection; ShowMain(); if (_form != null && !_form.IsDisposed) _form.OpenPendingSection(); } _balloonOpensWindow = false; _balloonSection = null; };
+            _tray.BalloonTipClosed += (s, e) => { _balloonOpensWindow = false; _balloonSection = null; };
 
             // Un second lancement d'OptiPC (raccourci, menu Demarrer) affiche simplement la fenetre.
             _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
@@ -137,11 +140,12 @@ namespace OptiPC
             }
         }
 
-        void ShowBalloon(string title, string text, ToolTipIcon icon, bool opensWindow)
+        void ShowBalloon(string title, string text, ToolTipIcon icon, bool opensWindow, string section = null)
         {
             try
             {
                 _balloonOpensWindow = opensWindow;
+                _balloonSection = section;
                 _tray.ShowBalloonTip(10000, title, text, icon);
             }
             catch { }
@@ -177,6 +181,17 @@ namespace OptiPC
                             var cleaned = Prop(o, "cleaned");
                             _ui.BeginInvoke(new Action(() => ShowBalloon("OptiPC - Nettoyage automatique", "Nettoyage planifié terminé : " + cleaned + " libérés.", ToolTipIcon.Info, false)));
                         }
+                        // Protection Wi-Fi (Premium) : le moteur decide lui-meme du rythme et n'alerte qu'une fois.
+                        try
+                        {
+                            var w = _engine.RunScript("param($l) Invoke-OptiWifiGuard ([bool]$l)", LightMode.Active).LastOrDefault(x => x != null);
+                            if (w != null && Prop(w, "show") == "True")
+                            {
+                                var wt = Prop(w, "title"); var wx = Prop(w, "text");
+                                _ui.BeginInvoke(new Action(() => ShowBalloon(wt, wx, ToolTipIcon.Warning, true, "network")));
+                            }
+                        }
+                        catch (Exception ex) { Log.Error("Protection Wi-Fi", ex); }
                         if (nudgeDue && !IsWindowShown())
                         {
                             // Mise a jour automatique et silencieuse (fichier signe par H2OCONSULTING verifie avant installation),

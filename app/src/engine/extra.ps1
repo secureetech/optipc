@@ -2063,3 +2063,170 @@ function Set-OptiEntretien($b){
         @{success=$true}
     }catch{ @{success=$false;error=$_.Exception.Message} }
 }
+
+# ─── PROTECTION WI-FI (surveillance en arriere-plan, Premium) ────────────────
+# Appelee chaque minute par le logiciel natif. Controle leger toutes les 2 minutes
+# (box, DNS, Wi-Fi ouvert), balayage des appareils toutes les 30 minutes (2 h sur les PC faibles).
+# Une seule alerte a la fois, jamais deux fois la meme dans la journee.
+function Get-OptiWifiGuardFile { Join-Path (Get-OptiDataDir) 'wifi-guard.json' }
+function Get-OptiDnsOk { @('8.8.8.8','8.8.4.4','1.1.1.1','1.0.0.1','9.9.9.9','149.112.112.112','208.67.222.222','208.67.220.220','212.27.40.240','212.27.40.241','80.10.246.2','80.10.246.129','81.253.149.1','81.253.149.2','109.0.66.10','109.0.66.20','194.158.122.10','194.158.122.15','195.238.2.21','195.238.2.22','212.217.0.1','212.217.0.12','94.140.14.14','94.140.15.15') }
+
+function Read-OptiWifiGuard {
+    $g = @{lastLight='';lastFull='';nets=@{};alerted=@{};events=@()}
+    $j = Read-OptiJsonFile (Get-OptiWifiGuardFile)
+    if(-not $j){ return $g }
+    foreach($k in 'lastLight','lastFull'){ if($j.$k){ $g[$k] = [string]$j.$k } }
+    if($j.nets){ foreach($p in $j.nets.PSObject.Properties){ $g.nets[$p.Name] = @{gw=@($p.Value.gw | Where-Object { $_ });dns=@($p.Value.dns | Where-Object { $_ });ssid=[string]$p.Value.ssid} } }
+    if($j.alerted){ foreach($p in $j.alerted.PSObject.Properties){ $g.alerted[$p.Name] = [string]$p.Value } }
+    if($j.events){ $g.events = @($j.events | ForEach-Object { @{date=[string]$_.date;kind=[string]$_.kind;level=[string]$_.level;text=[string]$_.text;mac=[string]$_.mac;net=[string]$_.net} }) }
+    $g
+}
+function Save-OptiWifiGuard($g){ Write-OptiJsonFile (Get-OptiWifiGuardFile) $g | Out-Null }
+
+function Get-OptiWifiGuardNet {
+    $cfg = $null
+    try{ $cfg = @(Get-NetIPConfiguration -EA Stop | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' }) | Select-Object -First 1 }catch{}
+    if(-not $cfg){ return $null }
+    $gw = [string](@($cfg.IPv4DefaultGateway)[0].NextHop)
+    $idx = [int]$cfg.InterfaceIndex
+    $wifi = Get-OptiWifiInfo
+    try{ $p = New-Object System.Net.NetworkInformation.Ping; [void]$p.Send($gw, 300); $p.Dispose() }catch{}
+    $neigh = @()
+    try{ $neigh = @(Get-NetNeighbor -AddressFamily IPv4 -InterfaceIndex $idx -EA Stop | Where-Object { [string]$_.State -notmatch 'Unreachable|Incomplete' -and $_.LinkLayerAddress -and [string]$_.LinkLayerAddress -notmatch '^(00-00-00-00-00-00|FF-FF-FF-FF-FF-FF)$' }) }catch{}
+    $gwMac = ''
+    $g1 = $neigh | Where-Object { [string]$_.IPAddress -eq $gw } | Select-Object -First 1
+    if($g1){ $gwMac = ([string]$g1.LinkLayerAddress).ToUpper() }
+    $dups = @()
+    if($gwMac){ $dups = @($neigh | Where-Object { ([string]$_.LinkLayerAddress).ToUpper() -eq $gwMac -and [string]$_.IPAddress -ne $gw -and ([string]$_.IPAddress) -notmatch '^(224|239|255)\.' } | ForEach-Object { [string]$_.IPAddress }) }
+    $dns = @()
+    try{ $dns = @((Get-DnsClientServerAddress -InterfaceIndex $idx -AddressFamily IPv4 -EA Stop).ServerAddresses | ForEach-Object { [string]$_ }) }catch{}
+    $ssid = ''
+    if($wifi.connected){ $ssid = [string]$wifi.ssid }
+    $key = if($ssid){ "wifi:$ssid|$gw" } else { "cable:$([string]$cfg.InterfaceAlias)|$gw" }
+    @{key=$key;ssid=$ssid;gw=$gw;gwMac=$gwMac;dups=$dups;dns=$dns;wifi=$wifi;idx=$idx}
+}
+
+function Add-OptiWifiGuardEvent($g, $kind, $level, $text, $mac, $net){
+    $ev = @(@{date=(Get-Date -Format 'yyyy-MM-ddTHH:mm:ss');kind=$kind;level=$level;text=$text;mac=$mac;net=$net}) + @($g.events)
+    $g.events = @($ev | Select-Object -First 15)
+}
+
+function Test-OptiWifiGuardAlerted($g, $id, $hours){
+    if(-not $g.alerted.ContainsKey($id)){ return $false }
+    try{ return ((Get-Date) - [datetime]::Parse($g.alerted[$id])).TotalHours -lt $hours }catch{ return $false }
+}
+
+function Invoke-OptiWifiGuard([bool]$Leger) {
+    $none = @{show=$false}
+    try{
+        $s = Get-OptiSettings
+        if(-not $s.wifiGuard){ return $none }
+        if(-not (Test-IsPro)){ return $none }
+        $g = Read-OptiWifiGuard
+        $now = Get-Date
+        $last = [datetime]::MinValue; try{ if($g.lastLight){ $last = [datetime]::Parse($g.lastLight) } }catch{}
+        if(($now - $last).TotalSeconds -lt 115){ return $none }
+        $g.lastLight = $now.ToString('yyyy-MM-ddTHH:mm:ss')
+        $n = Get-OptiWifiGuardNet
+        if(-not $n){ Save-OptiWifiGuard $g; return $none }
+        $alert = $null
+        $net = $g.nets[$n.key]
+        $lieu = if($n.ssid){ "votre Wi-Fi « $($n.ssid) »" } else { 'votre reseau' }
+        if(-not $net){
+            # Premier passage sur ce reseau : on retient la box et les DNS, sans alerte.
+            $net = @{gw=@();dns=@($n.dns);ssid=$n.ssid}
+            if($n.gwMac){ $net.gw = @($n.gwMac) }
+            $g.nets[$n.key] = $net
+        } else {
+            # 1. Un appareil se fait passer pour la box (usurpation ARP).
+            if($n.gwMac -and @($net.gw) -notcontains $n.gwMac){
+                if(@($net.gw).Count -eq 0 -or @($n.dups).Count -eq 0){
+                    $net.gw = @(@($net.gw) + $n.gwMac | Select-Object -Last 6)
+                } elseif(-not (Test-OptiWifiGuardAlerted $g "gw:$($n.gwMac)" 24)){
+                    $g.alerted["gw:$($n.gwMac)"] = $now.ToString('s')
+                    $t = "Un appareil de $lieu se fait passer pour votre box. Quelqu'un essaie peut-etre d'espionner votre connexion : evitez la banque en ligne et ouvrez OptiPC."
+                    Add-OptiWifiGuardEvent $g 'gateway' 'crit' $t $n.gwMac $n.key
+                    $alert = @{show=$true;warn=$true;title='OptiPC : alerte sur votre box';text=$t}
+                }
+            }
+            # 2. DNS du PC changes pour des serveurs inconnus.
+            if(-not $alert){
+                $ok = Get-OptiDnsOk
+                $bad = @($n.dns | Where-Object { $_ -notmatch '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)' -and $ok -notcontains $_ -and $_ -ne $n.gw -and $_ -notmatch ':' })
+                $sig = (@($n.dns) -join ',')
+                if($bad.Count -gt 0 -and $sig -ne (@($net.dns) -join ',') -and -not (Test-OptiWifiGuardAlerted $g "dns:$sig" 24)){
+                    $g.alerted["dns:$sig"] = $now.ToString('s')
+                    $t = "Les adresses internet (DNS) de ce PC ont ete changees pour $($bad -join ', '). Si ce n'est pas vous, ouvrez OptiPC pour les remettre comme avant."
+                    Add-OptiWifiGuardEvent $g 'dns' 'crit' $t '' $n.key
+                    $alert = @{show=$true;warn=$true;title='OptiPC : vos DNS ont change';text=$t}
+                }
+                if($bad.Count -eq 0){ $net.dns = @($n.dns) }
+            }
+        }
+        # 3. Wi-Fi sans mot de passe ou protection obsolete.
+        if(-not $alert -and $n.ssid -and $n.wifi.level -eq 'crit' -and -not (Test-OptiWifiGuardAlerted $g "open:$($n.ssid)" 12)){
+            $g.alerted["open:$($n.ssid)"] = $now.ToString('s')
+            $t = "Le Wi-Fi « $($n.ssid) » n'est pas protege par un mot de passe solide. Evitez la banque et les achats en ligne tant que vous y etes connecte."
+            Add-OptiWifiGuardEvent $g 'open' 'warn' $t '' $n.key
+            $alert = @{show=$true;warn=$true;title='OptiPC : Wi-Fi non protege';text=$t}
+        }
+        # 4. Nouvel appareil (balayage complet toutes les 30 minutes).
+        $lf = [datetime]::MinValue; try{ if($g.lastFull){ $lf = [datetime]::Parse($g.lastFull) } }catch{}
+        $tous = 30; if($Leger){ $tous = 120 }
+        if(-not $alert -and ($now - $lf).TotalMinutes -ge $tous){
+            $g.lastFull = $now.ToString('yyyy-MM-ddTHH:mm:ss')
+            Save-OptiWifiGuard $g
+            $r = $null; try{ $r = Get-OptiNetwork $true }catch{}
+            $g = Read-OptiWifiGuard
+            if($r -and $r.ok){
+                $nv = @($r.devices | Where-Object { $_.isNew -and -not $_.isSelf })
+                if($nv.Count -gt 0){
+                    $noms = @($nv | ForEach-Object { if($_.display){ [string]$_.display } else { [string]$_.label } })
+                    $t = if($nv.Count -eq 1){ "« $($noms[0]) » vient de se connecter a $lieu. C'est un appareil de la maison ? Cliquez pour verifier." } else { "$($nv.Count) nouveaux appareils sont connectes a $lieu ($(($noms | Select-Object -First 3) -join ', ')). Cliquez pour verifier." }
+                    Add-OptiWifiGuardEvent $g 'device' 'warn' $t ([string]$nv[0].mac) $n.key
+                    $alert = @{show=$true;warn=$true;title='OptiPC : nouvel appareil sur votre reseau';text=$t}
+                }
+            }
+        }
+        Save-OptiWifiGuard $g
+        if($alert){ return $alert }
+    }catch{ try{ Write-OptiSchedLog "Protection Wi-Fi : $($_.Exception.Message)" }catch{} }
+    $none
+}
+
+function Get-OptiWifiGuardStatus {
+    $s = Get-OptiSettings
+    $g = Read-OptiWifiGuard
+    $known = 0
+    try{ $kj = Read-OptiJsonFile (Join-Path (Get-OptiDataDir) 'network.json'); if($kj){ $known = @($kj.PSObject.Properties).Count } }catch{}
+    $pro = $false; try{ $pro = [bool](Test-IsPro) }catch{}
+    @{ok=$true;enabled=[bool]$s.wifiGuard;pro=$pro;lastCheck=$g.lastLight;known=$known;events=@($g.events)}
+}
+
+# « C'est normal » : la nouvelle adresse de la box (repeteur, nouvelle box) est acceptee.
+function Set-OptiWifiGuardTrust($mac, $netKey){
+    $g = Read-OptiWifiGuard
+    $mac = ([string]$mac).ToUpper()
+    if($mac -and $g.nets.ContainsKey([string]$netKey)){ $g.nets[[string]$netKey].gw = @(@($g.nets[[string]$netKey].gw) + $mac | Select-Object -Unique -Last 6) }
+    $g.events = @($g.events | Where-Object { -not ($_.kind -eq 'gateway' -and $_.mac -eq $mac) })
+    Save-OptiWifiGuard $g
+    @{success=$true}
+}
+
+# Remet les DNS de toutes les cartes reseau en automatique (ceux de la box).
+function Reset-OptiDns {
+    if(-not (Test-IsPro)){ return @{success=$false;premium=$true;error='Fonction Premium'} }
+    $n = 0
+    try{
+        foreach($a in @(Get-NetAdapter -EA Stop | Where-Object { $_.Status -eq 'Up' })){
+            try{ Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses -EA Stop; $n++ }catch{}
+        }
+        try{ Clear-DnsClientCache }catch{}
+        $g = Read-OptiWifiGuard
+        $g.events = @($g.events | Where-Object { $_.kind -ne 'dns' })
+        $nn = Get-OptiWifiGuardNet
+        if($nn -and $g.nets.ContainsKey($nn.key)){ $g.nets[$nn.key].dns = @($nn.dns) }
+        Save-OptiWifiGuard $g
+        @{success=$true;count=$n}
+    }catch{ @{success=$false;error=$_.Exception.Message} }
+}

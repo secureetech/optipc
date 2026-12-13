@@ -358,6 +358,21 @@
 <!-- ══ RÉSEAU ═════════════════════════════════════════════════════════════ -->
 <section class="sec" id="sec-network"><div class="sec-in">
   <div class="sec-h"><div><h1>Réseau</h1><p>Appareils connectés à votre box, sécurité du Wi-Fi et vitesse internet.</p></div><div class="acts"><button class="btn-su btn-primary" id="net-scan" onclick="loadNetwork(true)">Analyser le réseau</button></div></div>
+  <div class="card wg-card" id="wg-card">
+    <div class="row" style="align-items:center;gap:12px">
+      <div class="su-card-ico" style="background:rgba(var(--orange-rgb),.14)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--acc-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5 12a10.5 10.5 0 0 1 14 0"/><path d="M8.5 15.5a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg></div>
+      <div style="flex:1;min-width:0"><div class="card-title" style="margin:0">Protection Wi-Fi <span class="lvl ok" id="wg-badge" style="margin-left:6px;display:none">Active</span></div><div class="card-sub" style="margin:2px 0 0">Surveille votre box en permanence, même fenêtre fermée.</div></div>
+      <label class="tog-mini" title="Protection Wi-Fi"><input type="checkbox" id="tog-wifi-guard" onchange="setWifiGuard(this)"><span class="tog-mini-sl"></span></label>
+    </div>
+    <div class="wg-list">
+      <div>Alerte si un appareil inconnu se connecte à votre Wi-Fi</div>
+      <div>Alerte si quelqu'un se fait passer pour votre box (attaque sur tout le réseau)</div>
+      <div>Alerte si les adresses internet (DNS) sont détournées, réparation en un clic</div>
+      <div>Alerte en arrivant sur un Wi-Fi sans mot de passe (gare, hôtel)</div>
+    </div>
+    <div id="wg-events"></div>
+    <div class="wg-foot"><span id="wg-last">--</span><span id="wg-known"></span></div>
+  </div>
   <div class="grid4" id="net-cards"></div>
   <div class="net-top">
     <div class="hero hero-sm radar-box"><div class="radar" id="net-radar"><span class="rc" style="inset:12%"></span><span class="rc" style="inset:26%"></span><span class="rc" style="inset:40%"></span><span class="rax" style="left:50%;top:0;bottom:0;width:1px"></span><span class="rax" style="top:50%;left:0;right:0;height:1px"></span><span class="rsw"></span><div id="net-blips"></div></div></div>
