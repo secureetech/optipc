@@ -783,7 +783,7 @@ function _showRes(data){
   const bulk='<div id="thr-bulk" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:10px 0 8px;background:rgba(var(--inv-rgb),.03);border:1px solid var(--border);border-radius:9px;font-size:12px">'
     +'<label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:600"><input type="checkbox" id="thr-all" onchange="_thrAll(this.checked)" style="accent-color:var(--purple);width:14px;height:14px">Tout sélectionner</label>'
     +'<span id="thr-selcount" style="color:var(--muted)">0 sélectionnée(s)</span><span style="flex:1"></span>'
-    +'<button class="tact" style="background:rgba(100,116,139,.15);color:var(--dim)" onclick="_thrBulk(\'ignore\')">Ignorer la sélection</button>'
+    +'<button class="tact" style="background:rgba(100,116,139,.15);color:var(--dim)" onclick="_thrBulk(\'ignore\')">Marquer la sélection comme fiable</button>'
     +(nDel?(isPro()
       ?'<button class="tact" style="background:rgba(240,136,62,.15);color:var(--orange)" onclick="_thrBulk(\'quar\')">Quarantaine (sélection)</button><button class="tact tact-del" onclick="_thrBulk(\'del\')">Supprimer (sélection)</button>'
       :'<button class="tact" style="background:rgba(var(--acc-rgb),.12);color:var(--acc-text)" onclick="showProGate(\'Mettez en quarantaine toutes les menaces en un clic avec la version Premium.\')">&#128274; Quarantaine (sélection)</button><button class="tact" style="background:rgba(var(--acc-rgb),.12);color:var(--acc-text)" onclick="showProGate(\'Supprimez toutes les menaces en un clic avec la version Premium.\')">&#128274; Supprimer (sélection)</button>'):'')
@@ -792,6 +792,12 @@ function _showRes(data){
     const c=sevC[t.sev]||'var(--dim)',l=sevL[t.sev]||String(t.sev).toUpperCase();
     const imp=threatImpact(t);
     let ac='<div class="threat-actions"><button class="tact tact-view" onclick="_oTh(this,\''+escS(t.path)+'\')">Voir</button>';
+    // Action directe adaptee : un logiciel indesirable se desinstalle, un DNS detourne se remet en automatique.
+    if(t.cat==='PUP'){
+      ac+='<button class="tact tact-del" onclick="_uPup(this,\''+escS(t.path)+'\',\''+escS(t.name)+'\')">Désinstaller</button>';
+    }else if(t.cat==='Reseau'&&/^Interface /.test(String(t.path||''))){
+      ac+='<button class="tact" style="background:rgba(240,136,62,.15);color:var(--orange)" onclick="_dnsFix(this,\''+escS(t.path)+'\')">Remettre le DNS en automatique</button>';
+    }
     if(t.canDel){
       if(isPro()){
         ac+='<button class="tact" style="background:rgba(240,136,62,.15);color:var(--orange)" onclick="_qTh(this,\''+escS(t.path)+'\',\''+escS(t.name)+'\')">Quarantaine</button>';
@@ -801,7 +807,7 @@ function _showRes(data){
         ac+='<button class="tact" style="background:rgba(var(--acc-rgb),.12);color:var(--acc-text)" title="Disponible avec la version Premium" onclick="showProGate(\'La suppression des menaces est réservée à la version Premium.\')">&#128274; Supprimer</button>';
       }
     }
-    ac+='<button class="tact" style="background:rgba(100,116,139,.15);color:var(--dim)" title="Ne plus signaler ce fichier" onclick="_iTh(this,\''+escS(t.path)+'\',\''+escS(t.name)+'\')">Ignorer</button>';
+    ac+='<button class="tact" style="background:rgba(100,116,139,.15);color:var(--dim)" title="Je connais cet élément : ne plus le signaler" onclick="_iTh(this,\''+escS(t.path)+'\',\''+escS(t.name)+'\')">Marquer comme fiable</button>';
     ac+='</div>';
     return '<div class="threat-card" style="border-left-color:'+c+'">'
       +'<div class="threat-card-head">'
@@ -871,7 +877,7 @@ async function _iTh(btn,path,name){
   try{
     const r=await API.post('/api/security/ignore',{path,name},30000);
     if(r&&r.ok){
-      toast('Ajoute aux exceptions','ok');
+      toast('Marqué comme fiable : il ne sera plus signalé','ok');
       const c=btn.closest('.threat-card');if(c){c.style.opacity='.35';}
     } else { toast('Echec','err');btn.disabled=false; }
   }catch(e){toast('Erreur','err');btn.disabled=false;}
@@ -918,10 +924,38 @@ async function _oTh(btn,path){
   btn.innerHTML='<div class="spin" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:middle"></div> Ouverture...';
   try{
     const r=await API.post('/api/security/open',{path});
-    if(r&&r.ok){toast('📂 Dossier ouvert','ok');}
-    else{toast('❌ '+(r&&r.msg||'Impossible d\'ouvrir le dossier'),'err');}
-  }catch(e){toast('❌ Erreur: '+e.message,'err');}
+    if(r&&r.ok){toast(r.msg||'Ouvert','ok');}
+    else{toast((r&&r.msg)||'Impossible d\'ouvrir cet élément','err');}
+  }catch(e){toast('Erreur : '+e.message,'err');}
   btn.disabled=false;btn.innerHTML=orig;
+}
+/* Désinstallation d'un logiciel indésirable depuis l'analyse : une seule à la fois
+   (plusieurs désinstalleurs en parallèle faisaient planter le PC). */
+let _thrBusy=false;
+async function _uPup(btn,path,name){
+  if(_thrBusy){toast('Une désinstallation est déjà en cours, patientez…','info');return;}
+  showConfirm('Désinstaller ce programme ?','« '+esc(name)+' » va être désinstallé avec son propre désinstalleur. Si une fenêtre s’ouvre, suivez-la jusqu’au bout.',async()=>{
+    _thrBusy=true;const orig=btn.innerHTML;btn.disabled=true;
+    btn.innerHTML='<div class="spin" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:middle"></div> Désinstallation…';
+    try{
+      const r=await API.post('/api/security/uninstall-pup',{path},660000);
+      if(r&&r.ok){
+        toast(r.msg||'Programme désinstallé','ok');addLog('Désinstallé : '+name,{menaces:1},'1 logiciel indésirable désinstallé');
+        const c=btn.closest('.threat-card');if(c){c.style.transition='.4s';c.style.opacity='0';setTimeout(()=>c.remove(),400);}
+      }else{ if(!(r&&r.premium))toast((r&&r.msg)||'Échec de la désinstallation','err'); btn.disabled=false;btn.innerHTML=orig; }
+    }catch(e){toast('Erreur : '+e.message,'err');btn.disabled=false;btn.innerHTML=orig;}
+    _thrBusy=false;
+  });
+}
+async function _dnsFix(btn,path){
+  const orig=btn.innerHTML;btn.disabled=true;
+  try{
+    const r=await API.post('/api/security/dns-reset',{path},30000);
+    if(r&&r.ok){
+      toast(r.msg||'DNS remis en automatique','ok');addLog(r.msg||'DNS remis en automatique',{menaces:1});
+      const c=btn.closest('.threat-card');if(c){c.style.transition='.4s';c.style.opacity='0';setTimeout(()=>c.remove(),400);}
+    }else{toast((r&&r.msg)||'Échec','err');btn.disabled=false;btn.innerHTML=orig;}
+  }catch(e){toast('Erreur : '+e.message,'err');btn.disabled=false;btn.innerHTML=orig;}
 }
 const REPAIR_MSGS={'winsxs_analyze':"Mesure de l'espace occupé par les anciennes mises à jour (2 à 3 min)...",'winsxs_clean':'Suppression des anciennes mises à jour Windows (5 à 20 min)...','sfc':'Analyse et réparation des fichiers système Windows...','dism':'Réparation de l\'image système Windows...','chkdsk':'Vérification du disque en cours...'};
 async function doRepair(action,btn){

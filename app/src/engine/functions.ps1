@@ -1989,18 +1989,78 @@ function Remove-ThreatItem {
 }
 function Open-ThreatPath {
     param($path)
+    # « Voir » montre l'element la ou il se trouve vraiment : un fichier dans l'Explorateur
+    # (selectionne), un logiciel indesirable dans la liste des applications, un DNS dans les
+    # connexions reseau. Avant, tout ce qui n'etait pas un fichier ouvrait un Explorateur vide.
     try{
-        # Si c'est un chemin Windows Defender ou un nom d'AV, ouvrir Securite Windows
-        if($path -match 'Windows Defender|Microsoft Defender|Defender' -or -not(Test-Path $path -EA SilentlyContinue)){
-            Start-Process 'windowsdefender:' -EA SilentlyContinue
-            @{ok=$true;msg='Securite Windows ouverte'}
-        } else {
-            $dir=Split-Path $path -Parent -EA SilentlyContinue
-            if($dir -and (Test-Path $dir)){Start-Process 'explorer.exe' -ArgumentList "/select,`"$path`"" -EA SilentlyContinue}
-            else{Start-Process 'explorer.exe' -EA SilentlyContinue}
-            @{ok=$true}
+        $p = [string]$path
+        # Extension de navigateur : on ouvre la page des extensions du bon navigateur et du bon
+        # profil, directement sur l'extension (bouton « Supprimer »). Effacer son dossier ne marche
+        # pas : le navigateur la retelecharge.
+        if($p -match '(?i)\\(Google\\Chrome|Microsoft\\Edge|BraveSoftware\\Brave-Browser)\\User Data\\([^\\]+)\\Extensions\\([a-p]{32})'){
+            $br = $matches[1]; $prof = $matches[2]; $id = $matches[3]
+            $exe = 'chrome'; $sch = 'chrome'
+            if($br -match '(?i)Edge'){ $exe = 'msedge'; $sch = 'edge' } elseif($br -match '(?i)Brave'){ $exe = 'brave'; $sch = 'brave' }
+            Start-Process $exe -ArgumentList ('--profile-directory="' + $prof + '"'), ($sch + '://extensions/?id=' + $id) -EA Stop
+            return @{ok=$true;msg='Extension affichee dans le navigateur : cliquez sur « Supprimer » pour la retirer'}
         }
-    }catch{@{ok=$false}}
+        if($p -match '(?i)Registry::|^HK(LM|CU|EY_)'){
+            Start-Process 'ms-settings:appsfeatures' -EA SilentlyContinue
+            return @{ok=$true;msg='Liste des applications installees ouverte'}
+        }
+        if($p -match '(?i)^Interface '){
+            Start-Process 'ncpa.cpl' -EA SilentlyContinue
+            return @{ok=$true;msg='Connexions reseau ouvertes'}
+        }
+        if($p -match '(?i)Windows Defender|Microsoft Defender'){
+            Start-Process 'windowsdefender:' -EA SilentlyContinue
+            return @{ok=$true;msg='Securite Windows ouverte'}
+        }
+        if(Test-Path -LiteralPath $p -PathType Leaf -EA SilentlyContinue){
+            Start-Process 'explorer.exe' -ArgumentList "/select,`"$p`"" -EA SilentlyContinue
+            return @{ok=$true;msg='Fichier affiche dans l Explorateur'}
+        }
+        if(Test-Path -LiteralPath $p -PathType Container -EA SilentlyContinue){
+            Start-Process 'explorer.exe' -ArgumentList "`"$p`"" -EA SilentlyContinue
+            return @{ok=$true;msg='Dossier ouvert'}
+        }
+        $dir = Split-Path $p -Parent -EA SilentlyContinue
+        if($dir -and (Test-Path -LiteralPath $dir -EA SilentlyContinue)){
+            Start-Process 'explorer.exe' -ArgumentList "`"$dir`"" -EA SilentlyContinue
+            return @{ok=$true;msg='Dossier ouvert (le fichier n existe plus)'}
+        }
+        @{ok=$false;msg='Element introuvable sur le disque (deja supprime ?)'}
+    }catch{ @{ok=$false;msg=$_.Exception.Message} }
+}
+
+# Logiciel indesirable detecte par l'analyse : on le desinstalle avec son propre desinstalleur
+# (meme moteur que « Mes applications », jamais en suppression forcee automatique).
+function Invoke-PupUninstall {
+    param($regPath)
+    try{
+        $k = Get-ItemProperty -LiteralPath $regPath -EA Stop
+        $app = @{
+            name = [string]$k.DisplayName; publisher = [string]$k.Publisher; id = (Split-Path $regPath -Leaf)
+            uninstallString = [string]$k.UninstallString; quietUninstall = [string]$k.QuietUninstallString
+            installLocation = [string]$k.InstallLocation; type = 'win32'
+        }
+        if(-not $app.uninstallString -and -not $app.quietUninstall){
+            return @{ok=$false;msg="Ce programme n'a pas de desinstalleur : utilisez Mes applications > Supprimer de force"}
+        }
+        $r = Invoke-AppUninstallV2 $app 'normal'
+        @{ok=[bool]$r.success; msg=[string]$r.message}
+    }catch{ @{ok=$false;msg='Programme introuvable (deja desinstalle ?)'} }
+}
+
+# DNS detourne : on remet la carte reseau en DNS automatique (fourni par la box).
+function Reset-OptiDns {
+    param($iface)
+    try{
+        $alias = ([string]$iface) -replace '(?i)^Interface\s+',''
+        Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -EA Stop
+        try{ Clear-DnsClientCache -EA SilentlyContinue }catch{}
+        @{ok=$true;msg="DNS de $alias remis en automatique"}
+    }catch{ @{ok=$false;msg=$_.Exception.Message} }
 }
 
 
@@ -2137,7 +2197,16 @@ function Invoke-ScanPhase([int]$ph){
                 $nl = $p.ProcessName.ToLower()
                 $pp = ''
                 try{ $pp = [string]$p.Path }catch{}
-                foreach($b in $malN){ if($nl -match [regex]::Escape($b)){ ThrAdd 'Malware' 'critical' "Virus actif : $($p.ProcessName)" $(if($pp){$pp}else{"PID $($p.Id)"}) 'Programme malveillant connu en cours d execution sur votre PC'; break } }
+                foreach($b in $malN){
+                    # Nom complet uniquement (bdredline.exe de Bitdefender contient « redline » sans etre RedLine).
+                    if($nl -match ('(^|[^a-z])' + [regex]::Escape($b) + '([^a-z]|$)')){
+                        # Un programme signe par un editeur reconnu n'est pas accuse sur son seul nom.
+                        $signed = $false
+                        if($pp){ try{ $signed = ((Get-AuthenticodeSignature -FilePath $pp -EA Stop).Status -eq 'Valid') }catch{} }
+                        if(-not $signed){ ThrAdd 'Malware' 'critical' "Virus actif : $($p.ProcessName)" $(if($pp){$pp}else{"PID $($p.Id)"}) 'Programme malveillant connu en cours d execution sur votre PC' ([bool]$pp) }
+                        break
+                    }
+                }
                 if($sysP.ContainsKey("$nl.exe") -or $sysP.ContainsKey($nl)){
                     $expect = $sysP["$nl.exe"]; if(-not $expect){ $expect = $sysP[$nl] }
                     if($pp -and $expect -and $pp.ToLower() -ne $expect){
@@ -2411,18 +2480,34 @@ function Invoke-ScanPhase([int]$ph){
             }catch{}
             $ed = Join-Path $b.p 'Extensions'
             if(Test-Path $ed){
+                # Extensions connues et legitimes : jamais signalees (sinon on alarme a tort).
+                $extOk = '(?i)(ublock|adblock|adguard|ghostery|privacy badger|disconnect|bitwarden|lastpass|dashlane|1password|proton|nordpass|keeper|google (translate|docs|keep|arts)|grammarly|languagetool|deepl|honey|rakuten|dark reader|pocket|pinterest|evernote|notion|loom|zoom|momentum|duckduckgo|microsoft editor|norton|avast|avg|mcafee|malwarebytes|kaspersky|bitdefender|metamask|react developer|redux|tampermonkey|downloadhelper|todoist|wappalyzer|colorzilla|json)'
                 foreach($e in (Get-ChildItem $ed -Directory -EA SilentlyContinue)){
                     $fi++
                     $mf = Get-ChildItem $e.FullName -Recurse -Filter 'manifest.json' -EA SilentlyContinue | Select-Object -First 1
                     if(-not $mf){ continue }
                     try{
                         $mj = [IO.File]::ReadAllText($mf.FullName) | ConvertFrom-Json
+                        # Nom lisible : on resout les noms localises (__MSG_xxx__) via _locales, repli sur l'ID.
+                        $nm = [string]$mj.name
+                        if($nm -match '^__MSG_(.+?)__$'){
+                            $mkey = $matches[1]; $loc = [string]$mj.default_locale; if(-not $loc){ $loc = 'en' }
+                            $resolved = $null
+                            foreach($lc in @($loc,'en','fr')){
+                                $msgF = Join-Path $mf.Directory.FullName ('_locales\' + $lc + '\messages.json')
+                                if(Test-Path $msgF){ try{ $mm = [IO.File]::ReadAllText($msgF) | ConvertFrom-Json; $resolved = [string]$mm.$mkey.message; if($resolved){ break } }catch{} }
+                            }
+                            $nm = if($resolved){ $resolved } else { $e.Name }
+                        }
+                        if(-not $nm){ $nm = $e.Name }
+                        # Extensions connues : jamais signalees.
+                        if($nm -match $extOk){ continue }
                         $perms = @($mj.permissions) + @($mj.host_permissions)
                         $risky = @($perms | Where-Object { $_ -match '(?i)<all_urls>|\*://\*/\*|webRequestBlocking|proxy|debugger|nativeMessaging' })
+                        # Des permissions larges ne rendent PAS une extension malveillante : la plupart
+                        # des extensions utiles en demandent. Simple mention " a verifier ", gravite faible.
                         if($risky.Count -ge 2){
-                            $nm = [string]$mj.name
-                            if($nm -match '^__MSG') { $nm = $e.Name }
-                            ThrAdd 'Navigateur' 'medium' "Extension $($b.n) a droits eleves : $nm" $e.FullName ("Autorisations sensibles : " + (($risky | Select-Object -First 3) -join ', ') + ". Supprimez-la si vous ne la connaissez pas")
+                            ThrAdd 'Navigateur' 'low' "Extension a verifier : $nm" $e.FullName ("Cette extension demande des acces etendus (" + (($risky | Select-Object -First 2) -join ', ') + "). Si vous l'avez installee volontairement, gardez-la ; sinon, verifiez-la dans les extensions de votre navigateur.")
                         }
                     }catch{}
                 }

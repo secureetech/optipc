@@ -1195,7 +1195,7 @@ function _setProUI(info){
   const tp=$('tb-prem'); if(tp){ tp.classList.add('is-on'); tp.querySelector('span').textContent=trial?'Essai Premium':'Premium actif'; tp.onclick=()=>goSec('params'); }
   const t=$('sb-prem-title'); if(t)t.textContent=trial?'Essai Premium en cours':'Premium actif';
   const spp=$('sb-prem-price'); if(spp)spp.style.display=trial?'':'none';
-  const de=$('sb-prem-desc'); if(de){ let s='Toutes les fonctions sont débloquées. Merci de votre confiance !'; if(trial&&info.expires_at){ try{ s='Votre essai se termine le '+new Date(info.expires_at+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+'.'; }catch(e){} } de.textContent=s; }
+  const de=$('sb-prem-desc'); if(de){ let s=''; if(trial&&info.expires_at){ try{ s='Votre essai se termine le '+new Date(info.expires_at+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+'.'; }catch(e){} } de.textContent=s; de.style.display=s?'':'none'; }
   const ba=$('btn-activate-pro'); if(ba){ if(trial){ ba.style.display=''; ba.textContent='Garder Premium'; ba.onclick=()=>openBuyPage(); } else ba.style.display='none'; }
   const pb=$('prem-banner'); if(pb)pb.style.display='none';
   const hp=$('hist-prem'); if(hp)hp.style.display='none';
