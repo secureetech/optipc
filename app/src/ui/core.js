@@ -63,7 +63,7 @@ const EDITEUR={
   versionCG : '1.1',
   dateCG    : '14 septembre 2026',
   prixPro   : '',            /* ← ex. '79,90 €'. Si vide, l'app invite simplement à appeler. */
-  dureePro  : 'Licence annuelle, 2 appareils'
+  dureePro  : 'Licence annuelle, 1 appareil'
 };
 function _edAdresse(){ return EDITEUR.adresse ? EDITEUR.adresse : EDITEUR.ville; }
 /* Suite de l'identite de l'editeur (forme juridique, registre, TRN, siege).

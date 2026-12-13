@@ -26,7 +26,7 @@ try{ window.chrome.webview.addEventListener('message',e=>{ const m=e.data||{}; i
 
 /* ── Prix et identité ──────────────────────────────────────────────── */
 EDITEUR.prixPro='79,90 € par an';
-EDITEUR.dureePro='Licence annuelle, 2 appareils';
+EDITEUR.dureePro='Licence annuelle, 1 appareil';
 const PRICES={year:'79,90 €'};
 /* Prix lu sur le serveur (13/12/2026) : un changement de prix ne demande plus de nouvelle version.
    Sans internet, on garde le dernier prix reçu (ou 79,90 €). */
