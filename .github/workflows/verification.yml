@@ -186,3 +186,5 @@ jobs:
           Write-Host ("Evenements : " + @((Get-OptiWifiGuardStatus).events).Count)
           Write-Host "Protection Wi-Fi : OK"
           Write-Host "TOUT EST BON"
+          # netsh wlan (sans carte Wi-Fi sur le serveur) laisse un code de sortie non nul.
+          exit 0
