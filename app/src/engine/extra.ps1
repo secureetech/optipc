@@ -2131,7 +2131,7 @@ function Invoke-OptiWifiGuard([bool]$Leger) {
         if(-not $n){ Save-OptiWifiGuard $g; return $none }
         $alert = $null
         $net = $g.nets[$n.key]
-        $lieu = if($n.ssid){ "votre Wi-Fi « $($n.ssid) »" } else { 'votre reseau' }
+        $lieu = if($n.ssid){ "votre Wi-Fi « $($n.ssid) »" } else { 'votre réseau' }
         if(-not $net){
             # Premier passage sur ce reseau : on retient la box et les DNS, sans alerte.
             $net = @{gw=@();dns=@($n.dns);ssid=$n.ssid}
@@ -2144,7 +2144,7 @@ function Invoke-OptiWifiGuard([bool]$Leger) {
                     $net.gw = @(@($net.gw) + $n.gwMac | Select-Object -Last 6)
                 } elseif(-not (Test-OptiWifiGuardAlerted $g "gw:$($n.gwMac)" 24)){
                     $g.alerted["gw:$($n.gwMac)"] = $now.ToString('s')
-                    $t = "Un appareil de $lieu se fait passer pour votre box. Quelqu'un essaie peut-etre d'espionner votre connexion : evitez la banque en ligne et ouvrez OptiPC."
+                    $t = "Un appareil de $lieu se fait passer pour votre box. Quelqu'un essaie peut-être d'espionner votre connexion : évitez la banque en ligne et ouvrez OptiPC."
                     Add-OptiWifiGuardEvent $g 'gateway' 'crit' $t $n.gwMac $n.key
                     $alert = @{show=$true;warn=$true;title='OptiPC : alerte sur votre box';text=$t}
                 }
@@ -2156,9 +2156,9 @@ function Invoke-OptiWifiGuard([bool]$Leger) {
                 $sig = (@($n.dns) -join ',')
                 if($bad.Count -gt 0 -and $sig -ne (@($net.dns) -join ',') -and -not (Test-OptiWifiGuardAlerted $g "dns:$sig" 24)){
                     $g.alerted["dns:$sig"] = $now.ToString('s')
-                    $t = "Les adresses internet (DNS) de ce PC ont ete changees pour $($bad -join ', '). Si ce n'est pas vous, ouvrez OptiPC pour les remettre comme avant."
+                    $t = "Les adresses internet (DNS) de ce PC ont été changées pour $($bad -join ', '). Si ce n'est pas vous, ouvrez OptiPC pour les remettre comme avant."
                     Add-OptiWifiGuardEvent $g 'dns' 'crit' $t '' $n.key
-                    $alert = @{show=$true;warn=$true;title='OptiPC : vos DNS ont change';text=$t}
+                    $alert = @{show=$true;warn=$true;title='OptiPC : vos DNS ont changé';text=$t}
                 }
                 if($bad.Count -eq 0){ $net.dns = @($n.dns) }
             }
@@ -2166,9 +2166,9 @@ function Invoke-OptiWifiGuard([bool]$Leger) {
         # 3. Wi-Fi sans mot de passe ou protection obsolete.
         if(-not $alert -and $n.ssid -and $n.wifi.level -eq 'crit' -and -not (Test-OptiWifiGuardAlerted $g "open:$($n.ssid)" 12)){
             $g.alerted["open:$($n.ssid)"] = $now.ToString('s')
-            $t = "Le Wi-Fi « $($n.ssid) » n'est pas protege par un mot de passe solide. Evitez la banque et les achats en ligne tant que vous y etes connecte."
+            $t = "Le Wi-Fi « $($n.ssid) » n'est pas protégé par un mot de passe solide. Évitez la banque et les achats en ligne tant que vous y êtes connecté."
             Add-OptiWifiGuardEvent $g 'open' 'warn' $t '' $n.key
-            $alert = @{show=$true;warn=$true;title='OptiPC : Wi-Fi non protege';text=$t}
+            $alert = @{show=$true;warn=$true;title='OptiPC : Wi-Fi non protégé';text=$t}
         }
         # 4. Nouvel appareil (balayage complet toutes les 30 minutes).
         $lf = [datetime]::MinValue; try{ if($g.lastFull){ $lf = [datetime]::Parse($g.lastFull) } }catch{}
@@ -2182,9 +2182,9 @@ function Invoke-OptiWifiGuard([bool]$Leger) {
                 $nv = @($r.devices | Where-Object { $_.isNew -and -not $_.isSelf })
                 if($nv.Count -gt 0){
                     $noms = @($nv | ForEach-Object { if($_.display){ [string]$_.display } else { [string]$_.label } })
-                    $t = if($nv.Count -eq 1){ "« $($noms[0]) » vient de se connecter a $lieu. C'est un appareil de la maison ? Cliquez pour verifier." } else { "$($nv.Count) nouveaux appareils sont connectes a $lieu ($(($noms | Select-Object -First 3) -join ', ')). Cliquez pour verifier." }
+                    $t = if($nv.Count -eq 1){ "« $($noms[0]) » vient de se connecter à $lieu. C'est un appareil de la maison ? Cliquez pour vérifier." } else { "$($nv.Count) nouveaux appareils sont connectés à $lieu ($(($noms | Select-Object -First 3) -join ', ')). Cliquez pour vérifier." }
                     Add-OptiWifiGuardEvent $g 'device' 'warn' $t ([string]$nv[0].mac) $n.key
-                    $alert = @{show=$true;warn=$true;title='OptiPC : nouvel appareil sur votre reseau';text=$t}
+                    $alert = @{show=$true;warn=$true;title='OptiPC : nouvel appareil sur votre réseau';text=$t}
                 }
             }
         }

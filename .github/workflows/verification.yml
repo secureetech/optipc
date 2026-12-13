@@ -177,7 +177,7 @@ jobs:
           Reset-Wg; if((Invoke-OptiWifiGuard $false).show){ throw "DNS normaux signales" }
           $script:fake = @{key='wifi:Gare|10.0.0.1';ssid='Gare';gw='10.0.0.1';gwMac='DD-DD-DD-DD-DD-04';dups=@();dns=@('10.0.0.1');wifi=@{connected=$true;level='crit'};idx=1}
           Reset-Wg; $a = Invoke-OptiWifiGuard $false
-          if(-not $a.show -or $a.title -notmatch 'non protege'){ throw "Wi-Fi ouvert non signale" }
+          if(-not $a.show -or $a.title -notmatch 'Wi-Fi non prot'){ throw "Wi-Fi ouvert non signale" }
           Reset-Wg; if((Invoke-OptiWifiGuard $false).show){ throw "Wi-Fi ouvert signale deux fois" }
           [void](Set-OptiSettings ([pscustomobject]@{wifiGuard=$false}))
           Reset-Wg; $script:fake.gwMac='EE-EE-EE-EE-EE-05'; $script:fake.dups=@('10.0.0.7')
