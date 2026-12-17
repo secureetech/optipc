@@ -2198,15 +2198,16 @@ async function pollPerf(){
   }catch(e){}
   _schedPerf();
 }
-/* Rythme des graphiques : toutes les 5 s pendant les 2 premieres minutes
+/* Rythme des graphiques : toutes les 10 s pendant les 2 premieres minutes
    d'affichage, puis toutes les 2 min. La phase rapide recommence chaque fois
-   que la fenetre est rouverte ou remise au premier plan. */
-const PERF_FAST_MS=5000, PERF_SLOW_MS=120000, PERF_FAST_WINDOW_MS=120000;
+   que la fenetre est rouverte ou remise au premier plan.
+   PC leger : pas de phase rapide, une mesure toutes les 6 min. */
+const PERF_FAST_MS=10000, PERF_SLOW_MS=120000, PERF_FAST_WINDOW_MS=120000;
 window._perfFastSince=Date.now();
 function _perfDelay(){
   if(document.hidden)return 30000;
-  const k=_liteOn()?3:1;   // PC leger : graphiques 3 fois moins souvent
-  return ((Date.now()-window._perfFastSince<PERF_FAST_WINDOW_MS)?PERF_FAST_MS:PERF_SLOW_MS)*k;
+  if(_liteOn())return PERF_SLOW_MS*3;
+  return (Date.now()-window._perfFastSince<PERF_FAST_WINDOW_MS)?PERF_FAST_MS:PERF_SLOW_MS;
 }
 /* Mode PC leger (11/12/2026) : decide par OptiPC.exe (memoire, coeurs, surveillance)
    et reglable dans Parametres. Actif : animations, flous et ombres coupes, graphiques

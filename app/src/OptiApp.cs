@@ -41,6 +41,7 @@ namespace OptiPC
             _ui = new Control();
             _ui.CreateControl(); // marshaling vers le fil de l'interface
 
+            _engine.Warmed = LightMode.EngineStarted;
             _engine.StartAsync();
 
             _tray = new NotifyIcon { Text = "OptiPC - Actif", Visible = true };
