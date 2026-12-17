@@ -4,7 +4,7 @@ name: Vérification du moteur
 
 on:
   push:
-    paths: ["app/src/engine/**", ".github/workflows/verification.yml"]
+    paths: ["app/src/engine/**", "app/src/Engine.cs", ".github/workflows/verification.yml"]
   workflow_dispatch:
 
 jobs:
@@ -29,6 +29,15 @@ jobs:
           $src = (Get-Content app\src\engine\functions.ps1 -Raw) + "`n" + (Get-Content app\src\engine\extra.ps1 -Raw)
           . ([scriptblock]::Create($src))
           Write-Host ("Format-Size : " + (Format-Size 1610612736) + " | " + (Format-Size 5242880))
+
+          # Auto-vérification du démarrage (la même que dans Engine.cs) : si elle échoue, OptiPC
+          # retombe sur le chargement lourd du moteur, qui bloquait les PC modestes.
+          . ([scriptblock]::Create((Get-Content app\src\engine\router.ps1 -Raw)))
+          $auto = [string]([string](Format-Size 1048576) -ne '') + '|' + [string](@(Get-ScanPlan 'quick').Count -gt 0) + '|' + [string][bool](Get-Command Invoke-OptiRoute -EA SilentlyContinue)
+          Write-Host "Auto-vérification du moteur : $auto"
+          if($auto -ne 'True|True|True'){ throw "Auto-vérification du moteur en échec : $auto" }
+          $cs = Get-Content app\src\Engine.cs -Raw
+          if($cs -notmatch [regex]::Escape('"True|True|True"')){ throw "Engine.cs n'attend plus le résultat de l'auto-vérification" }
           Write-Host ("Moteur Google d'origine : " + (Get-OptiUrlHost '{google:baseURL}search?q={searchTerms}') + " -> sûr = " + (Test-OptiSafeHost (Get-OptiUrlHost '{google:baseURL}search?q={searchTerms}')))
           if(-not (Test-OptiSafeHost (Get-OptiUrlHost '{google:baseURL}search?q={searchTerms}'))){ throw "Faux détournement Google" }
           if(Test-OptiSafeHost (Get-OptiUrlHost 'http://search.mauvais-site.example/?q={searchTerms}')){ throw "Détournement non détecté" }

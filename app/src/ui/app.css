@@ -41,7 +41,6 @@ a{color:var(--acc-text)}
 ::-webkit-scrollbar-track{background:transparent}
 :focus-visible{outline:2px solid var(--purple);outline-offset:2px}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes radarBeam{to{transform:rotate(360deg)}}
 @keyframes radarSpin{to{transform:rotate(360deg)}}
@@ -49,9 +48,10 @@ a{color:var(--acc-text)}
 @keyframes repairSlide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
 .spin{width:22px;height:22px;border:3px solid rgba(var(--acc-rgb),.2);border-top-color:var(--purple);border-radius:50%;animation:spin 1s linear infinite;display:inline-block}
 body.opti-idle *,body.opti-idle *::before,body.opti-idle *::after{animation-play-state:paused!important}
-body.opti-lite *,body.opti-lite *::before,body.opti-lite *::after{backdrop-filter:none!important;transition:none!important}
+body.opti-lite *,body.opti-lite *::before,body.opti-lite *::after{backdrop-filter:none!important;transition:none!important;animation:none!important}
 body .scanner-beam-group{transform-origin:75px 75px;animation:radarBeam 1.2s linear infinite!important;animation-play-state:running!important}
 body .spin{animation:spin 1s linear infinite!important;animation-play-state:running!important}
+body.opti-lite .step.run .sd{animation:spin .7s linear infinite!important}
 body.opti-idle .scanner-beam-group,body.opti-idle .spin{animation-play-state:paused!important}
 
 /* ── BARRE DU HAUT ───────────────────────────────────────── */
@@ -63,7 +63,7 @@ body.opti-idle .scanner-beam-group,body.opti-idle .spin{animation-play-state:pau
 .tb-sub{font-size:12px;color:var(--bar-dim)}
 .tb-sp{flex:1}
 .tb-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;color:#7FD69F;background:rgba(46,154,90,.18)}
-.tb-pill .dot{width:7px;height:7px;border-radius:50%;background:#3CC26F;animation:blink 2.4s infinite}
+.tb-pill .dot{width:7px;height:7px;border-radius:50%;background:#3CC26F}
 .tb-pill.warn{color:#FFC46B;background:rgba(232,140,12,.2)}.tb-pill.warn .dot{background:#F5A524}
 .tb-pill.crit{color:#FF9AA2;background:rgba(200,50,63,.22)}.tb-pill.crit .dot{background:#E5484D}
 .tb-help{font-size:12px;color:var(--bar-dim);white-space:nowrap}
@@ -512,12 +512,9 @@ body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 .glow-ok{color:#3DD47F;text-shadow:0 0 24px rgba(61,212,127,.45)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes pulseR{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.5);opacity:0}}
-@keyframes shine{0%{transform:translateX(-120%) skewX(-18deg)}55%,100%{transform:translateX(320%) skewX(-18deg)}}
-@keyframes dotb{0%{box-shadow:0 0 0 0 rgba(61,212,127,.6)}70%{box-shadow:0 0 0 7px rgba(61,212,127,0)}100%{box-shadow:0 0 0 0 rgba(61,212,127,0)}}
 @keyframes pop{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.4);opacity:0}}
 @keyframes glowPulse{0%,100%{box-shadow:0 12px 34px var(--glow),0 0 0 0 rgba(255,122,26,.45)}50%{box-shadow:0 12px 34px var(--glow),0 0 0 10px rgba(255,122,26,0)}}
 .shine{position:relative;overflow:hidden}
-.shine::after{content:"";position:absolute;top:0;left:0;width:35%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);animation:shine 4.2s ease-in-out infinite;pointer-events:none}
 .lift{transition:transform .18s ease,border-color .18s,box-shadow .18s}
 .lift:hover{transform:translateY(-3px)}
 
@@ -526,7 +523,6 @@ body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 .tb-logo{filter:drop-shadow(0 0 8px rgba(255,122,26,.6))}
 .tb-name{font-size:16px}
 .tb-ver{font-family:"Cascadia Mono",Consolas,monospace;font-size:11px;color:#FFB27A;border:1px solid rgba(255,140,60,.4);padding:1px 7px;border-radius:6px}
-.tb-pill .dot{animation:dotb 1.8s infinite}
 .tb-prem{background:linear-gradient(135deg,#FF8A2B,#D9560A);box-shadow:0 0 0 1px rgba(255,170,100,.35) inset,0 6px 18px rgba(255,110,20,.4)}
 .wc{height:46px}
 
@@ -539,7 +535,7 @@ body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 .sb-item.active svg{color:var(--purple);filter:drop-shadow(0 0 6px var(--glow))}
 .sb-new{background:linear-gradient(135deg,#FF8A2B,#D9560A)}
 .live-h{display:flex;align-items:center;gap:8px}
-.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:dotb 1.8s infinite}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
 .sb-g{background:var(--card2);border-radius:12px}
 .sb-prem{background:radial-gradient(240px 140px at 100% 0%,rgba(255,122,26,.33),transparent 70%),linear-gradient(160deg,#1E1A16,#13110F);border:1px solid rgba(255,140,60,.35);color:#F6EFE8;border-radius:16px;padding:14px}
 .sb-prem-t{color:#FFFFFF;font-size:14.5px}.sb-prem-t svg{color:#FF9B52}
@@ -749,13 +745,13 @@ body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 
 /* Légèreté : pas d'animation si Windows le demande, ni quand la fenêtre est cachée */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
-body.opti-idle .shine::after,body.opti-idle .orbit,body.opti-idle .o-ring,body.opti-idle .halo,body.opti-idle .rsw{animation-play-state:paused!important}
+body.opti-idle .orbit,body.opti-idle .o-ring,body.opti-idle .halo,body.opti-idle .rsw{animation-play-state:paused!important}
 
 .stat-lbl{justify-content:flex-start}
 .blab.left{transform:translate(calc(-100% - 10px),-50%)}
 
 /* Fluidité : les éléments qui tournent sont confiés à la carte graphique */
-.o-ring,.o-ring2,.orbit,.o-sweep,.radar .rsw,.halo,.blip::after,.shine::after{will-change:transform;backface-visibility:hidden}
+.o-ring,.o-ring2,.orbit,.o-sweep,.radar .rsw,.halo,.blip::after{will-change:transform;backface-visibility:hidden}
 .radar{contain:paint;transform:translateZ(0)}
 .radar .rsw{background:conic-gradient(from 0deg,rgba(255,122,26,0) 0deg,rgba(255,122,26,0) 290deg,rgba(255,122,26,.45) 360deg);animation:spin 4s linear infinite}
 .blip{box-shadow:none}.blip::after{border-width:1.5px}

@@ -33,10 +33,17 @@ namespace OptiPC
         string _allSource;
 
         const string EntryScript =
-            "param($p,$m,$b,$q)\n" +
+            "param($p,$m,$b,$q,$pret)\n" +
             "$ProgressPreference='SilentlyContinue'\n" +
             "if(-not (Get-Command Invoke-OptiRoute -EA SilentlyContinue)){ . ([scriptblock]::Create($OptiSrc)) }\n" +
+            "if($pret){ $pret.Set() }\n" +
             "Invoke-OptiRoute $p $m $b $q";
+
+        // Attente maximale d'un calculateur libre et du chargement du moteur (jamais interrompus).
+        const int LoadWaitMs = 180000;
+
+        /// <summary>Appele une fois le moteur demarre et son premier appel termine.</summary>
+        public Action Warmed;
 
         public bool IsReady { get { return _ready.IsSet && _pool != null; } }
         public string StartError { get { return _startError; } }
@@ -60,6 +67,7 @@ namespace OptiPC
                 finally { _ready.Set(); }
                 // Prechauffage : un premier appel leger pour que le premier clic soit rapide.
                 try { if (_pool != null) Call("/api/version", "GET", "", ""); } catch { }
+                try { var w = Warmed; if (w != null) w(); } catch { }
             });
             t.IsBackground = true;
             t.Name = "OptiPC-Engine-Start";
@@ -150,10 +158,13 @@ namespace OptiPC
                 using (var ps = PowerShell.Create())
                 {
                     ps.Runspace = rs;
-                    ps.AddScript("(Format-Size 1048576) + '|' + (Format-Size 0) + '|' + @(Get-ScanPlan 'quick').Count + '|' + [bool](Get-Command Invoke-OptiRoute -EA SilentlyContinue)");
+                    // 17/12/2026 : le test comparait « 1 MB|0 B » alors que les tailles sont en francais
+                    // (« 1 Mo|0 o ») : il echouait sur tous les PC et forcait le chargement lourd.
+                    // On verifie maintenant que les fonctions repondent, sans dependre de leur texte.
+                    ps.AddScript("[string]([string](Format-Size 1048576) -ne '') + '|' + [string](@(Get-ScanPlan 'quick').Count -gt 0) + '|' + [string][bool](Get-Command Invoke-OptiRoute -EA SilentlyContinue)");
                     var r = ps.Invoke();
                     var s = r.Count > 0 && r[0] != null ? r[0].ToString() : "";
-                    if (s != "1 MB|0 B|15|True")
+                    if (s != "True|True|True")
                         throw new InvalidOperationException("Auto-verification du moteur inattendue : " + s);
                 }
             }
@@ -187,11 +198,17 @@ namespace OptiPC
                 using (var ps = PowerShell.Create())
                 {
                     ps.RunspacePool = _pool;
-                    ps.AddScript(EntryScript).AddArgument(path).AddArgument(method ?? "GET").AddArgument(body ?? "").AddArgument(query ?? "");
+                    bool timed = timeoutMs > 0 && Stoppable(path, method);
+                    ManualResetEvent pret = timed ? new ManualResetEvent(false) : null;
+                    ps.AddScript(EntryScript).AddArgument(path).AddArgument(method ?? "GET").AddArgument(body ?? "").AddArgument(query ?? "").AddArgument(pret);
                     IList<PSObject> output;
-                    if (timeoutMs > 0 && Stoppable(path, method))
+                    if (timed)
                     {
                         var pending = ps.BeginInvoke();
+                        // Le delai ne compte qu'une fois le calcul reellement commence : l'attente d'un
+                        // calculateur libre et le chargement du moteur ne sont jamais coupes. Avant, sur un
+                        // PC lent, le chargement etait arrete en cours de route puis recommence sans fin.
+                        WaitHandle.WaitAny(new WaitHandle[] { pending.AsyncWaitHandle, pret }, LoadWaitMs);
                         if (!pending.AsyncWaitHandle.WaitOne(timeoutMs + 5000))
                         {
                             Log.Write("ROUTE " + path + " : delai depasse (" + (timeoutMs / 1000) + " s), calcul arrete");

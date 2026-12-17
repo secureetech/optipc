@@ -13,6 +13,8 @@ namespace OptiPC
     ///    ou si la surveillance voit la mémoire du PC saturée ou OptiPC trop gourmand.
     ///  - Actif : OptiPC passe en priorité « inactive » et n'utilise qu'un seul cœur,
     ///    l'interface coupe ses animations et ralentit ses graphiques.
+    ///  - Ce bridage ne commence qu'une fois le moteur démarré (17/12/2026) : appliqué dès
+    ///    le lancement, il rendait le démarrage interminable sur les PC modestes.
     /// </summary>
     internal static class LightMode
     {
@@ -21,6 +23,10 @@ namespace OptiPC
         static int _strikes;
         static TimeSpan _lastCpu;
         static DateTime _lastSample = DateTime.MinValue;
+        static volatile bool _engineStarted;
+
+        /// <summary>Le moteur a démarré : le bridage du mode léger peut s'appliquer.</summary>
+        public static void EngineStarted() { _engineStarted = true; Apply(); }
 
         public static string Mode
         {
@@ -70,7 +76,7 @@ namespace OptiPC
             try
             {
                 var p = Process.GetCurrentProcess();
-                if (Active)
+                if (Active && _engineStarted)
                 {
                     p.PriorityClass = ProcessPriorityClass.Idle;
                     // Un seul cœur pour OptiPC : les autres restent libres pour le client.
