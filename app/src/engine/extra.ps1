@@ -482,7 +482,8 @@ function Get-OptiBootTime {
 }
 
 function Get-OptiHealthAll {
-    $c = Get-OptiCache 'health' 120
+    # Sante des disques, batterie, temps de demarrage : gardes 1 h (bouton Actualiser pour forcer).
+    $c = Get-OptiCache 'health' 3600
     if($c){ return $c }
     $r = @{disks=(Get-OptiDiskHealth);battery=(Get-OptiBattery);boot=(Get-OptiBootTime)}
     Set-OptiCache 'health' $r
@@ -512,11 +513,17 @@ function Get-OptiGpuInfo {
 }
 
 function Get-OptiPerf2 {
+    # Activite du disque : la question a Windows est lente (jusqu'a 4 s), on garde la reponse 20 s.
     $disk = $null
-    try{
-        $pd = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" -OperationTimeoutSec 4 -EA Stop
-        if($pd){ $disk = [int][Math]::Max(0, [Math]::Min(100, 100 - [int]$pd.PercentIdleTime)) }
-    }catch{}
+    $dc = Get-OptiCache 'diskact' 20
+    if($dc){ $disk = $dc.v }
+    else {
+        try{
+            $pd = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" -OperationTimeoutSec 4 -EA Stop
+            if($pd){ $disk = [int][Math]::Max(0, [Math]::Min(100, 100 - [int]$pd.PercentIdleTime)) }
+        }catch{}
+        Set-OptiCache 'diskact' @{v=$disk}
+    }
     $g = Get-OptiGpuInfo
     $gpu = @{present=[bool]$g.present;name=[string]$g.name}
     if($g.present){
@@ -534,11 +541,17 @@ function Get-OptiPerf2 {
             }
         }
         if($util -eq $null){
-            try{
-                $eng = @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -OperationTimeoutSec 4 -EA Stop | Where-Object { $_.Name -match 'engtype_3D' })
-                $s = [int](($eng | Measure-Object -Property UtilizationPercentage -Sum).Sum)
-                $util = [Math]::Min(100, $s)
-            }catch{}
+            # Compteurs graphiques de Windows : tres couteux a lire, reponse gardee 30 s.
+            $gc = Get-OptiCache 'gpueng' 30
+            if($gc){ $util = $gc.v }
+            else {
+                try{
+                    $eng = @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -OperationTimeoutSec 4 -EA Stop | Where-Object { $_.Name -match 'engtype_3D' })
+                    $s = [int](($eng | Measure-Object -Property UtilizationPercentage -Sum).Sum)
+                    $util = [Math]::Min(100, $s)
+                }catch{}
+                Set-OptiCache 'gpueng' @{v=$util}
+            }
         }
         $gpu.pct = $util
         $gpu.temp = $temp

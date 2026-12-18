@@ -52,6 +52,7 @@ body.opti-lite *,body.opti-lite *::before,body.opti-lite *::after{backdrop-filte
 body .scanner-beam-group{transform-origin:75px 75px;animation:radarBeam 1.2s linear infinite!important;animation-play-state:running!important}
 body .spin{animation:spin 1s linear infinite!important;animation-play-state:running!important}
 body.opti-lite .step.run .sd{animation:spin .7s linear infinite!important}
+body.opti-lite .live-h,body.opti-lite .sb-graphs{display:none!important}
 body.opti-idle .scanner-beam-group,body.opti-idle .spin{animation-play-state:paused!important}
 
 /* ── BARRE DU HAUT ───────────────────────────────────────── */

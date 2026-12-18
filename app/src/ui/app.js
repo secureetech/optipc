@@ -177,7 +177,8 @@ function redrawGraphs(){
 }
 async function pollPerf(){
   try{
-    const [d,p2]=await Promise.all([API.get('/api/perf',15000),API.get('/api/perf2',15000).catch(()=>null)]);
+    // PC leger : le panneau « En direct » est masque, on ne demande pas l'activite du disque ni la carte graphique.
+    const [d,p2]=await Promise.all([API.get('/api/perf',15000),_liteOn()?Promise.resolve(null):API.get('/api/perf2',15000).catch(()=>null)]);
     const r=d.ram||{};
     const ram=Math.round(r.pct||0), cpu=Math.round(r.cpuPct||0);
     _ramHist.push(ram); if(_ramHist.length>40)_ramHist.shift();

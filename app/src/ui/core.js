@@ -1,6 +1,18 @@
 const OPTI_TOKEN='';
+/* File d'attente des demandes d'information (18/12/2026). A l'ouverture, l'interface demandait
+   une dizaine d'etats au moteur en meme temps (sante, securite, disques, historique...), ce qui
+   saturait les PC modestes. Ces lectures passent maintenant deux par deux, une seule a la fois en
+   mode PC leger. Les actions du client (analyser, nettoyer, corriger) ne passent pas par la file. */
+const _Q_ROUTES=/^\/api\/(perf2?|ram|health|security\/status|diskinfo|score\/history|boot|suite|weekly|schedule|cleanlog|settings|gains|wifiguard|entretien|license\/status)(\?|$)/;
+let _qRun=0; const _qWait=[];
+function _qMax(){ return window._lite?1:2; }
+function _qNext(){ while(_qRun<_qMax()&&_qWait.length){ _qRun++; _qWait.shift()(); } }
+function _qSlot(){ return new Promise(r=>{ _qWait.push(r); _qNext(); }); }
+function _qDone(){ _qRun=Math.max(0,_qRun-1); _qNext(); }
 async function _req(url,opt,ms){
   opt=Object.assign({},opt||{});opt.headers=Object.assign({},opt.headers||{},{'X-OptiPC-Token':OPTI_TOKEN,'X-OptiPC-Timeout':String(ms||0)});
+  const queued=(opt.method||'GET')==='GET'&&_Q_ROUTES.test(String(url));
+  if(queued)await _qSlot();   // le delai ne commence qu'une fois la demande vraiment partie
   const c=new AbortController();
   const t=setTimeout(()=>{try{c.abort()}catch(e){}},ms);
   try{
@@ -10,6 +22,7 @@ async function _req(url,opt,ms){
     if(!r.ok)throw new Error('HTTP '+r.status);
     return await r.json();
   }catch(e){clearTimeout(t);if(e&&e.name==='TypeError')_optiWatchServer();throw e;}
+  finally{ if(queued)_qDone(); }
 }
 /* Le moteur d'OptiPC a redemarre (mise a jour, relance) : la page affichee est
    perimee. On attend qu'il reponde de nouveau, puis on recharge la page. */
@@ -2203,7 +2216,7 @@ async function pollPerf(){
 /* Rythme des graphiques : toutes les 10 s pendant les 2 premieres minutes
    d'affichage, puis toutes les 2 min. La phase rapide recommence chaque fois
    que la fenetre est rouverte ou remise au premier plan.
-   PC leger : pas de phase rapide, une mesure toutes les 6 min. */
+   PC leger : panneau « En direct » masque, memoire et disques relus toutes les 6 min. */
 const PERF_FAST_MS=10000, PERF_SLOW_MS=120000, PERF_FAST_WINDOW_MS=120000;
 window._perfFastSince=Date.now();
 function _perfDelay(){

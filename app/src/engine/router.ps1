@@ -68,6 +68,8 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
     $q = @{}
     if($query){ foreach($kv in ($query.TrimStart('?') -split '&')){ $p = $kv.Split('=',2); if($p.Count -eq 2){ $q[[Uri]::UnescapeDataString($p[0])] = [Uri]::UnescapeDataString($p[1]) } } }
     $isGet = ($method -eq 'GET')
+    # Toute action du client peut changer l'etat de securite : on oublie la reponse gardee.
+    if(-not $isGet){ try{ Remove-Item (Get-OptiCacheFile 'secstatus') -Force -EA SilentlyContinue }catch{} }
     $status = 200
     $r = $null
     try {
@@ -135,7 +137,7 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/license/trial$"    { $r = Invoke-StartTrial $b.prenom $b.email $b.telephone $b.rappel $b.nom $b.newsletter; break }
             "^/api/license/trial/extend$" { $r = Invoke-ExtendTrial $b.email $b.telephone $b.accord; break }
             "^/api/diskcategories$"  { $r = Get-DiskCategories; break }
-            "^/api/security/status$" { $r = Get-SecurityStatus; break }
+            "^/api/security/status$" { $r = Get-OptiCache 'secstatus' 600; if(-not $r){ $r = Get-SecurityStatus; Set-OptiCache 'secstatus' $r }; break }
             "^/api/security/scan$"   { $r = Invoke-MalwareScan; break }
             "^/api/scanner/start$"   { $r = Start-ScanSession $b.mode; break }
             "^/api/scanner/poll$"    { $r = Step-ScanPoll; break }
