@@ -1589,7 +1589,9 @@ async function _doRevokeLicense(){
   loading(false);
 }
 async function loadOptiVersion(){
-  try{ const v=await API.get('/api/version',8000); if(v&&v.version){ document.querySelectorAll('.opti-ver').forEach(e=>e.textContent='v'+v.version); } }catch(e){}
+  // Numero de version : lu dans l'application elle-meme (reponse immediate), plus dans le moteur.
+  // Avant, si le moteur mettait plus de 8 s a demarrer, l'ecran restait sur « 2.0 ».
+  try{ const v=await API.get('/api/app/info',8000); const n=v&&v.version?String(v.version).split(/[+\- ]/)[0].split('.').slice(0,3).join('.'):''; if(n){ document.querySelectorAll('.opti-ver').forEach(e=>e.textContent='v'+n); } }catch(e){}
 }
 setTimeout(loadOptiVersion,1500);
 function revokeLicense(){
