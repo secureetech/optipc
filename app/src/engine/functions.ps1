@@ -1770,9 +1770,10 @@ function Get-LicenseStatus {
     }
 }
 # ══════════════════════════════════════════════════════════════════════════
-#  ESSAI PRO GRATUIT (5 jours) DEMANDE AUTOMATIQUEMENT PAR LE LOGICIEL
+#  ESSAI PRO GRATUIT (5 jours) CONTRE UN NUMERO DE TELEPHONE (depuis la 2.4)
 #  Le serveur de licences (/v1/optipc/trial) genere une cle d'essai de 5 jours,
-#  puis OptiPC l'active aussitot : aucun formulaire, le client n'a rien a faire.
+#  puis OptiPC l'active aussitot. Pas d'essai sans numero : le client arrive dans
+#  l'onglet Prospects du CRM.
 #  Un seul essai par ordinateur (controle cote serveur sur l'identifiant de poste).
 # ══════════════════════════════════════════════════════════════════════════
 function Get-OptiPCCrmBase { 'https://crm-secureetech.up.railway.app' }
@@ -1784,13 +1785,17 @@ function Invoke-StartTrial($prenom, $email, $telephone, $rappel, $nom = '', $new
         try { $mid = Get-MachineFingerprint } catch {}
         $ver = ''
         try { $ver = [string](Get-OptiPCVersion) } catch {}
-        # Depuis la 2.1 (19/10/2026) : essai automatique, sans formulaire. Le serveur de
-        # licences cree une cle d'essai de 5 jours, une seule fois par ordinateur.
+        $tel = ([string]$telephone).Trim()
+        $chiffres = ($tel -replace '\D', '').Length
+        if($chiffres -lt 9 -or $chiffres -gt 15){ return @{ok=$false;message="Indiquez votre numero de telephone pour demarrer l'essai gratuit."} }
+        # Le serveur de licences cree une cle d'essai de 5 jours, une seule fois par ordinateur.
         $body = @{
             product     = 'optipc'
             machine_id  = $mid
             hostname    = $env:COMPUTERNAME
             app_version = $ver
+            phone       = $tel
+            consent     = ([string]$rappel -eq 'oui')
         }
         $r = Invoke-OptiPCWeb ((Get-OptiPCApiBase) + '/v1/optipc/trial') 'POST' $body 30
         if(-not $r.ok){

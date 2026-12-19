@@ -99,25 +99,25 @@ function _edRepUE(){
 
 /* Achat direct (10/11/2026) : le logiciel ouvre la page de paiement Stripe,
    sans passer par la page du site (où le client cherchait les prix). */
-/* Une seule formule : Premium par an, prix lu sur le serveur (79,90 € depuis le 13/12/2026). */
-const BUY_LINKS={  /* 13/12/2026 : le serveur redirige vers la page de paiement du prix en cours */
-  mois:'https://api.secureetech.com/v1/acheter/optipc',
-  an:'https://api.secureetech.com/v1/acheter/optipc'
+/* Deux formules (19/12/2026) : Premium par mois ou par an, prix lus sur le serveur. */
+const BUY_LINKS={  /* le serveur redirige vers la page de paiement du prix en cours */
+  mois:'https://api.secureetech.com/v1/acheter/optipc?formule=mois&client_reference_id=src_optipc_app',
+  an:'https://api.secureetech.com/v1/acheter/optipc?client_reference_id=src_optipc_app'
 };
 /* Version des documents juridiques. En l'incrementant, tous les clients
    devront accepter a nouveau au prochain lancement. */
 const CONSENT_VERSION='1.0';
 
-/* Sans formule précise : on affiche la fenêtre Premium (formule annuelle). */
+/* Sans formule précise : on affiche la fenêtre Premium (choix par mois ou par an). */
 function openBuyPage(plan){
-  if(plan!=='an'){ showProGate('Choisissez votre formule. Paiement sécurisé, votre clé Premium s’affiche juste après et arrive par e-mail.',{title:'Passer en Premium'}); return; }
+  if(plan!=='mois'&&plan!=='an'){ showProGate('Choisissez votre formule. Paiement sécurisé, votre clé Premium s’affiche juste après et arrive par e-mail.',{title:'Passer en Premium'}); return; }
   buyPlan(plan);
 }
 /* window.open passe par OptiPC.exe, qui ouvre le navigateur avec les droits
    normaux du client (et non administrateur). */
 function buyPlan(plan){
   closeProGate();
-  const url=BUY_LINKS.an+'?client_reference_id=src_optipc_app';
+  const url=BUY_LINKS[plan==='mois'?'mois':'an'];
   try{ window.open(url,'_blank'); toast('Page de paiement ouverte dans votre navigateur','ok'); }catch(e){ toast('Rendez-vous sur secureetech.com','info'); }
 }
 function _edPrix(){ return EDITEUR.prixPro ? EDITEUR.prixPro : ''; }
@@ -1824,7 +1824,7 @@ function _rgpdHtml(){
   +'<p><strong>1. Responsable du traitement</strong><br>'+EDITEUR.societe+_edIdentiteSuite()+'. Contact : '+EDITEUR.mail+'.</p>'
   +'<p><strong>1 bis. Representant dans l\u2019Union europeenne</strong><br>L\u2019editeur est etabli hors de l\u2019Union europeenne mais propose OptiPC a des personnes qui y resident : le RGPD s\u2019applique. Conformement a son article 27, un representant dans l\u2019Union est designe pour recevoir vos demandes : '+_edRepUE()+'.</p>'
   +'<p><strong>2. Ce qui reste sur votre ordinateur</strong><br>Les resultats d\u2019analyse, l\u2019historique d\u2019activite, vos reglages et votre cle de licence sont enregistres uniquement sur votre poste, dans votre dossier utilisateur. Vous pouvez les effacer a tout moment depuis Parametres.</p>'
-  +'<p><strong>3. Ce qui est transmis a l\u2019editeur</strong><br>Uniquement si vous activez la version Premium : votre cle de licence, un identifiant technique de l\u2019ordinateur (une empreinte chiffree, qui ne permet pas de vous identifier personnellement), le nom de l\u2019ordinateur, la version de Windows et la version d\u2019OptiPC. Ces informations servent exclusivement a verifier que votre abonnement est valide et a limiter l\u2019usage au nombre de postes souscrits. Lorsqu\u2019une licence ou un essai est actif, le resume des operations d\u2019entretien effectuees (date, type d\u2019operation, espace libere, nombre et nom des menaces ou des logiciels retires) est egalement transmis, afin d\u2019etablir le rapport d\u2019intervention du service d\u2019assistance SecureeTech. Aucun nom ni contenu de fichier personnel n\u2019est transmis.</p>'
+  +'<p><strong>3. Ce qui est transmis a l\u2019editeur</strong><br>Uniquement si vous activez la version Premium : votre cle de licence, un identifiant technique de l\u2019ordinateur (une empreinte chiffree, qui ne permet pas de vous identifier personnellement), le nom de l\u2019ordinateur, la version de Windows et la version d\u2019OptiPC. Ces informations servent exclusivement a verifier que votre abonnement est valide et a limiter l\u2019usage au nombre de postes souscrits. Lorsqu\u2019une licence ou un essai est actif, le resume des operations d\u2019entretien effectuees (date, type d\u2019operation, espace libere, nombre et nom des menaces ou des logiciels retires) est egalement transmis, afin d\u2019etablir le rapport d\u2019intervention du service d\u2019assistance SecureeTech. Si vous demarrez l\u2019essai gratuit, le numero de telephone que vous indiquez est egalement transmis, afin qu\u2019un technicien SecureeTech puisse vous rappeler au sujet d\u2019OptiPC. Aucun nom ni contenu de fichier personnel n\u2019est transmis.</p>'
   +'<p><strong>4. Achat</strong><br>En cas de souscription, votre nom, votre adresse electronique et vos donnees de facturation sont traites pour executer le contrat et etablir la facture. Le paiement est traite par un prestataire externe : <strong>l\u2019editeur n\u2019a jamais acces au numero complet de votre carte bancaire.</strong></p>'
   +'<p><strong>5. Bases legales</strong><br>Execution du contrat pour la gestion de la licence et de l\u2019abonnement ; obligation legale pour la conservation des documents comptables ; interet legitime pour la securite du service et la lutte contre la fraude.</p>'
   +'<p><strong>6. Duree de conservation</strong><br>Les donnees liees a la licence sont conservees pendant la duree de l\u2019abonnement, puis pendant la duree legale de conservation des pieces comptables. Les donnees locales restent sur votre ordinateur jusqu\u2019a ce que vous les effaciez ou desinstalliez le logiciel.</p>'

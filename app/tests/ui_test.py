@@ -109,7 +109,9 @@ API = {
  '/api/restorepoint': {'ok':True,'created':True,'msg':'Point de restauration cree'},
  '/api/security/fix': {'ok':True,'msg':'ok'},
  '/api/update/check': {'checked':True,'update_available':False,'current':'2.0.0'},
+ '/api/license/trial': {'ok':True,'isPro':True,'plan':'PRO','trial':True,'expires_at':'2026-12-24','days':5},
 }
+POSTS = {}  # dernier corps envoye a chaque route (verification de l'essai)
 
 errors = []
 def handle(route):
@@ -117,6 +119,9 @@ def handle(route):
     path = url.split('optipc.local',1)[1].split('?')[0]
     if path.startswith('/api/'):
         time.sleep(0.02)
+        if route.request.method == 'POST':
+            try: POSTS[path] = json.loads(route.request.post_data or '{}')
+            except Exception: POSTS[path] = {}
         body = API.get(path, {})
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
         return
@@ -160,6 +165,21 @@ with sync_playwright() as p:
             pg.screenshot(path=str(OUT/f'{theme}_{i+10:02d}_{sec}{"_"+extra if extra else ""}.png'))
         pg.evaluate("showProGate('Test du message Premium')"); pg.wait_for_timeout(300)
         pg.screenshot(path=str(OUT/f'{theme}_21_progate.png'))
+        if not PRO:
+            # Fenetre Premium : deux formules (par mois, par an)
+            assert pg.locator('#pro-gate-ov .pg-buy').count() == 2, 'deux formules attendues'
+            assert 'par mois' in pg.locator('#pro-gate-ov .pg-plans').inner_text()
+            # Essai : pas d'essai sans numero de telephone
+            POSTS.pop('/api/license/trial', None)
+            pg.evaluate("closeProGate();openTrial()"); pg.wait_for_timeout(400)
+            pg.screenshot(path=str(OUT/f'{theme}_22_essai.png'))
+            pg.click('#trial-go'); pg.wait_for_timeout(300)
+            assert pg.locator('#trial-err').is_visible() and '/api/license/trial' not in POSTS, 'essai refuse sans numero'
+            pg.fill('#trial-tel', '06 12 34 56 78'); pg.click('#trial-go'); pg.wait_for_timeout(700)
+            assert POSTS.get('/api/license/trial') == {'telephone':'06 12 34 56 78','rappel':'oui'}, POSTS.get('/api/license/trial')
+            assert pg.locator('#trial-ok-zone').is_visible(), 'essai active apres le numero'
+            pg.screenshot(path=str(OUT/f'{theme}_23_essai_ok.png'))
+            print(theme, 'essai avec numero : OK')
         msgs = pg.evaluate("window.__msgs||[]")
         print(theme, 'host messages:', msgs[:4])
         pg.close()

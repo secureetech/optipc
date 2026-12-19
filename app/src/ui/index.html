@@ -535,6 +535,7 @@
   <div class="pg-gains" id="pro-gate-gains" style="display:none"></div>
   <div class="dim" style="font-size:14px;margin-bottom:14px;line-height:1.6" id="pro-gate-msg"></div>
   <div class="plans pg-plans">
+    <button class="plan pg-buy" onclick="buyPlan('mois')"><b class="px-optipc-mois">13,90 €</b><span>par mois</span><em>Sans engagement · 1 appareil</em><i>Choisir</i></button>
     <button class="plan best pg-buy" onclick="buyPlan('an')"><b class="px-optipc">79,90 €</b><span>par an</span><em>Licence 1 an · 1 appareil</em><i>Choisir</i></button>
   </div>
   <div style="font-size:12px;font-weight:700;color:var(--dim);margin-bottom:12px">Prix TTC · 1 appareil · paiement sécurisé · clé envoyée par e-mail</div>
@@ -549,10 +550,11 @@
     <div class="trial-gift">🎁 OFFERT</div>
     <div style="font-size:21px;font-weight:800;margin-bottom:6px">5 jours de Premium gratuits</div>
     <div class="dim" style="font-size:13.5px;margin-bottom:14px;line-height:1.6">Nettoyage complet sans limite, suppression des menaces, doublons et gros fichiers, mises à jour des logiciels. Sans carte bancaire : l'essai s'arrête tout seul.</div>
-    <div id="trial-wait" class="dim" style="font-size:14px;font-weight:700;margin-bottom:12px">Activation de votre essai en cours…</div>
+    <label class="trial-lbl">Votre numéro de téléphone<input class="inp" id="trial-tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78" onkeydown="if(event.key==='Enter')startTrial()"></label>
+    <div id="trial-wait" class="dim" style="display:none;font-size:14px;font-weight:700;margin-bottom:12px">Activation de votre essai en cours…</div>
     <div id="trial-err" style="display:none;color:var(--red);font-size:13px;font-weight:700;margin-bottom:10px"></div>
-    <button class="trial-cta shine" id="trial-go" onclick="startTrial()" style="display:none">Réessayer</button>
-    <div class="muted" style="font-size:12px">Aucun paiement, aucune information demandée. Un seul essai par ordinateur.</div>
+    <button class="trial-cta shine" id="trial-go" onclick="startTrial()">Démarrer mon essai gratuit</button>
+    <div class="muted" style="font-size:12px">En démarrant l'essai, vous acceptez d'être rappelé par un technicien SecureeTech au sujet d'OptiPC. Aucun paiement. Un seul essai par ordinateur.</div>
   </div>
   <div id="trial-ok-zone" style="display:none">
     <div style="font-size:34px;margin-bottom:6px">✅</div>

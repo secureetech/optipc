@@ -27,21 +27,21 @@ try{ window.chrome.webview.addEventListener('message',e=>{ const m=e.data||{}; i
 /* ── Prix et identité ──────────────────────────────────────────────── */
 EDITEUR.prixPro='79,90 € par an';
 EDITEUR.dureePro='Licence annuelle, 1 appareil';
-const PRICES={year:'79,90 €'};
+const PRICES={year:'79,90 €',month:'13,90 €'};
 /* Prix lu sur le serveur (13/12/2026) : un changement de prix ne demande plus de nouvelle version.
    Sans internet, on garde le dernier prix reçu (ou 79,90 €). */
-function _appliquerPrix(p){
-  if(!p||!/^\d{1,4},\d{2} €$/.test(p)) return;
-  PRICES.year=p; EDITEUR.prixPro=p+' par an';
-  document.querySelectorAll('.px-optipc').forEach(e=>{ e.textContent=p; });
+function _appliquerPrix(p,mois){
+  const ok=x=>x&&/^\d{1,4},\d{2} €$/.test(x);
+  if(ok(p)){ PRICES.year=p; EDITEUR.prixPro=p+' par an'; document.querySelectorAll('.px-optipc').forEach(e=>{ e.textContent=p; }); }
+  if(ok(mois)){ PRICES.month=mois; document.querySelectorAll('.px-optipc-mois').forEach(e=>{ e.textContent=mois; }); }
 }
 (function chargerPrix(){
-  try{ _appliquerPrix(localStorage.getItem('optipc_prix')); }catch(e){}
+  try{ _appliquerPrix(localStorage.getItem('optipc_prix'),localStorage.getItem('optipc_prix_mois')); }catch(e){}
   try{
     const c=new AbortController(); setTimeout(()=>c.abort(),6000);
     fetch('https://api.secureetech.com/v1/prix',{signal:c.signal,cache:'no-store'}).then(r=>r.json()).then(j=>{
-      const p=j&&j.produits&&j.produits.optipc&&j.produits.optipc.prix;
-      if(p){ _appliquerPrix(p); try{ localStorage.setItem('optipc_prix',p); }catch(e){} }
+      const o=j&&j.produits&&j.produits.optipc, p=o&&o.prix, m=o&&o.mensuel&&o.mensuel.prix;
+      if(p){ _appliquerPrix(p,m); try{ localStorage.setItem('optipc_prix',p); if(m)localStorage.setItem('optipc_prix_mois',m); }catch(e){} }
     }).catch(()=>{});
   }catch(e){}
 })();
@@ -1286,7 +1286,7 @@ function renderPlanCompare(){
     +'<div class="cmp-col"><div class="cmp-head">Gratuit'+(_isPro?'':' <span class="cmp-badge-cur">Votre version</span>')+'</div><div class="cmp-sub">Pour voir ce qui ne va pas et faire le ménage de base.</div><div class="cmp-price" style="color:var(--dim)">0 €<small>Sans limite de durée, sans publicité</small></div><ul class="cmp-list">'+free.map(f=>'<li class="cmp-li'+(f[1]?'':' no')+'"><span>'+(f[1]?'✅':'🔒')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta ghost" onclick="revokeLicense()">Revenir à la version gratuite</button>':'<button class="cmp-cta ghost" disabled>Version actuelle</button>')+'</div>'
     +'<div class="cmp-col pro"><div class="cmp-ribbon">⭐ Recommandé</div><div class="cmp-head">⭐ Premium'+(_isPro?' <span class="cmp-badge-cur">Votre version</span>':'')+'</div><div class="cmp-sub">Pour qu’OptiPC répare vraiment, tout seul, et que quelqu’un décroche quand vous appelez.</div>'
-    +'<div class="plans"><div class="plan best"><b>'+PRICES.year+'</b><span>par an</span></div></div>'
+    +'<div class="plans"><div class="plan"><b>'+PRICES.month+'</b><span>par mois</span></div><div class="plan best"><b>'+PRICES.year+'</b><span>par an</span></div></div>'
     +'<ul class="cmp-list">'+prem.map(f=>'<li class="cmp-li'+(f[1]?' hot':'')+'"><span>'+(f[1]?'⭐':'✅')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta buy" disabled>✅ Premium actif</button>':'<button class="cmp-cta buy" onclick="openBuyPage()">Passer en Premium</button>'+(_trialAvailable()?'<button class="cmp-cta ghost" onclick="openTrial()">Essayer gratuitement 5 jours</button>':'')+'<button class="cmp-cta ghost" onclick="goActivate()">J’ai déjà une clé</button>')
     +'<div class="cmp-foot">'+(_isPro?'Merci de votre confiance.':'Une question ? Écrivez-nous depuis Paramètres › Assistance, un technicien vous répond en français.')+'</div></div></div>';
@@ -1354,20 +1354,22 @@ window.onload=async()=>{
   try{ const v=await API.get('/api/version',8000); if(v&&v.version)document.querySelectorAll('.opti-ver').forEach(e=>e.textContent=v.version); }catch(e){}
 };
 
-/* ── Essai Premium 5 jours : automatique, sans formulaire (depuis la 2.1) ── */
+/* ── Essai Premium 5 jours : contre un numéro de téléphone (depuis la 2.4), pas d'essai sans numéro ── */
 function openTrial(){
   if(!_trialAvailable()){ openBuyPage(); return; }
   $('trial-form-zone').style.display=''; $('trial-ok-zone').style.display='none';
-  $('trial-err').style.display='none';
+  $('trial-err').style.display='none'; $('trial-wait').style.display='none'; $('trial-go').style.display='';
   $('trial-ov').classList.add('show');
-  startTrial();
+  setTimeout(()=>{ try{ $('trial-tel').focus(); }catch(e){} },150);
 }
 async function startTrial(){
   const btn=$('trial-go'), wait=$('trial-wait');
-  btn.style.display='none'; if(wait)wait.style.display='';
+  const tel=($('trial-tel').value||'').trim(), nb=tel.replace(/\D/g,'').length;
   $('trial-err').style.display='none';
+  if(nb<9||nb>15){ _trialErr('Indiquez votre numéro de téléphone pour démarrer l’essai gratuit.'); try{ $('trial-tel').focus(); }catch(e){} return; }
+  btn.style.display='none'; if(wait)wait.style.display='';
   try{
-    const d=await API.post('/api/license/trial',{},90000);
+    const d=await API.post('/api/license/trial',{telephone:tel,rappel:'oui'},90000);
     if(d&&d.ok){
       try{ localStorage.setItem('optipc_trial_used','1'); }catch(e){}
       _trialUsed=true; _isPro=true; _setProUI(d);
