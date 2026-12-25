@@ -45,6 +45,8 @@ namespace AgentVirtuel
             {
                 var re = ex as RuntimeException;
                 Program.Noter(quoi + " " + id + (re != null && re.ErrorRecord != null && re.ErrorRecord.InvocationInfo != null ? " ligne " + re.ErrorRecord.InvocationInfo.ScriptLineNumber : ""), ex);
+                // Une explication prévue pour le client commence par « DIT: ».
+                for (Exception x = ex; x != null; x = x.InnerException) if (x.Message.StartsWith("DIT:")) return Echec(x.Message.Substring(4));
                 return Echec("Windows a refusé cette opération.", ex.Message);
             }
         }

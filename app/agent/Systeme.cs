@@ -38,7 +38,7 @@ namespace AgentVirtuel
             IMMDevice d;
             return ((IMMDeviceEnumerator)new Enumerateur()).GetDefaultAudioEndpoint(flux, 1, out d) == 0 ? d : null;
         }
-        static object Activer(IMMDevice d, Type t) { var g = t.GUID; object o; d.Activate(ref g, 23, IntPtr.Zero, out o); return o; }
+        static object Activer(IMMDevice d, Type t) { if (d == null) throw new InvalidOperationException("DIT:Je ne vois ni haut-parleur ni casque sur cet ordinateur. Vérifiez qu'il est bien branché."); var g = t.GUID; object o; d.Activate(ref g, 23, IntPtr.Zero, out o); return o; }
         static string Nom(IMMDevice d)
         {
             IPropertyStore s; d.OpenPropertyStore(0, out s);

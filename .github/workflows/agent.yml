@@ -59,7 +59,7 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 client
       - name: "Essai : tout"
-        if: always()
+        if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 25
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 tout

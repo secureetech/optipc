@@ -120,7 +120,7 @@ $global:REP=@{
 t_ligne=@{u={ Tb-Ecrire @{'network.online'=$true;'offline.startup_state'=2} }}
 t_ent=@{u={ Tb-Serveurs 'ent' }}
 t_sor=@{u={ Tb-Serveurs 'sor' }}
-t_fant=@{u={ Get-Process thunderbird -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 2; try{ Start-Process thunderbird.exe }catch{}; Start-Sleep 5; Rep ([bool](Get-Process thunderbird -EA SilentlyContinue)) 'Thunderbird est rouvert.' }}
+t_fant=@{u={ Get-Process thunderbird -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 2; try{ Start-Process thunderbird.exe }catch{}; Start-Sleep 5; $t=[bool](Get-Process thunderbird -EA SilentlyContinue); Rep $t $(if($t){'Thunderbird est rouvert.'}else{'Thunderbird ne se rouvre pas. Essayez avec son icône.'}) }}
 t_plante=@{u={ if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }; $d=Tb-Profil; foreach($f in 'global-messages-db.sqlite'){ $x=Join-Path $d $f; if(Test-Path $x){ Move-Item -LiteralPath $x "$x.agent" -Force } }; $c=Join-Path ($d -replace [regex]::Escape($env:APPDATA),$env:LOCALAPPDATA) 'startupCache'; if(Test-Path $c){ Remove-Item $c -Recurse -Force -EA SilentlyContinue }; try{ Start-Process thunderbird.exe }catch{}; $x=Rep $true "L'index est à neuf. Thunderbird le refait tout seul : la recherche sera complète dans une heure environ. Vos mails n'ont pas bougé."; $x.vu=$true; $x }}
 d_err=@{a={ $x=Disque-Verifier; $x.vu=$true; $x }}
 i_serv=@{a={ Rep (Service-Relancer 'Spooler') }}
@@ -152,7 +152,7 @@ a_aut=@{u={ Autoriser 'microphone' 'Allow'; Rep $true };a={ Autoriser-Tous; Rep 
 c_lang=@{u={ $l=Get-WinUserLanguageList; $f=@($l|Where-Object{ $_.LanguageTag -like 'fr*' })[0]; if(-not $f){ $f=(New-WinUserLanguageList 'fr-FR')[0] }; $n=New-WinUserLanguageList 'fr-FR'; $n.Clear(); $n.Add($f); foreach($x in $l){ if($x.LanguageTag -notlike 'fr*'){ $n.Add($x) } }; Set-WinUserLanguageList $n -Force; Rep $true }}
 c_num=@{u={ [AgentVirtuel.Win]::Touches(0x90); Reg-Mettre 'HKCU:\Control Panel\Keyboard' 'InitialKeyboardIndicators' '2' 'String'; Rep $true }}
 c_aide=@{u={ [AgentVirtuel.Win]::CouperAideClavier(); Rep (-not [AgentVirtuel.Win]::AideClavier()) }}
-e_taille=@{u={ $n=Ecran-Natif; $a=[AgentVirtuel.Win]::Ecran(); if($a[1] -gt $a[0]){ $n=@($n[1],$n[0]) }; Rep ([AgentVirtuel.Win]::ReglerEcran($n[0],$n[1])) }}
+e_taille=@{u={ $n=Ecran-Natif; if($null -eq $n){ return Rep $false 'Cet écran ne donne pas sa taille. Dans la fenêtre des réglages, choisissez celle marquée « recommandé ».' }; $a=[AgentVirtuel.Win]::Ecran(); if($a[1] -gt $a[0]){ $n=@($n[1],$n[0]) }; Rep ([AgentVirtuel.Win]::ReglerEcran($n[0],$n[1])) }}
 e_loupe=@{u={ [AgentVirtuel.Win]::Touches(0x5B,0x1B); Start-Sleep 1; Rep (-not (Get-Process Magnify -EA SilentlyContinue)) }}
 e_cont=@{u={ [AgentVirtuel.Win]::ReglerContraste($false); Set-ItemProperty 'HKCU:\Software\Microsoft\ColorFiltering' Active 0 -EA SilentlyContinue; Rep $true "Si les couleurs ne changent pas tout de suite, fermez la session et revenez." }}
 e_pil=@{a={ Pilote-Neuf @{g='ecran'} }}
@@ -161,11 +161,11 @@ c_pil=@{a={ Pilote-Neuf @{g='clav'} }}
 a_pil=@{a={ Pilote-Neuf @{g='mic'} }}
 b_pil=@{a={ Pilote-Neuf @{g='blue'} }}
 w_compl=@{u={ if(Office-Ouvert){ return Rep $false 'Fermez Word et Excel, puis recommencez.' }; $r=0; foreach($m in @(Modules-Word)){ if($m.p -like '*HKEY_CURRENT_USER*'){ Set-ItemProperty -LiteralPath $m.p LoadBehavior 2 } else { $r++ } }; $x=Rep $true; if(-not $r){ $x.fini=$true }; $x };a={ foreach($m in @(Modules-Word)){ if($m.p -like '*HKEY_LOCAL_MACHINE*'){ Set-ItemProperty -LiteralPath $m.p LoadBehavior 2 } }; Rep $true }}
-w_norm=@{u={ if(Office-Ouvert){ return Rep $false 'Fermez Word et Excel, puis recommencez.' }; Move-Item "$env:APPDATA\Microsoft\Templates\Normal.dotm" "$env:APPDATA\Microsoft\Templates\Normal.agent" -Force; Rep $true }}
+w_norm=@{u={ if(-not (Test-Path "$env:APPDATA\Microsoft\Templates\Normal.dotm")){ return Rep $true }; if(Office-Ouvert){ return Rep $false 'Fermez Word et Excel, puis recommencez.' }; Move-Item "$env:APPDATA\Microsoft\Templates\Normal.dotm" "$env:APPDATA\Microsoft\Templates\Normal.agent" -Force; Rep $true }}
 w_fich=@{a={ Office-Reparer 'QuickRepair' }}
-w_recup=@{u={ $f=Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Office\UnsavedFiles" -File|Sort-Object LastWriteTime -Descending|Select-Object -First 1; Start-Process 'winword.exe' ('"'+$f.FullName+'"'); $x=Rep $true 'Le document est ouvert dans Word. Enregistrez-le tout de suite.'; $x.vu=$true; $x }}
-m_ligne=@{u={ $o=Outlook-Ouvert; if($o.Session.Offline){ $o.ActiveExplorer().CommandBars.ExecuteMso('ToggleOnline'); Start-Sleep 3 }; $o.Session.SendAndReceive($false); Rep (-not $o.Session.Offline) }}
-m_envoi=@{u={ $o=Outlook-Ouvert; $b=$o.Session.GetDefaultFolder(16); foreach($m in @($o.Session.GetDefaultFolder(4).Items)){ if($m.CreationTime -lt (Get-Date).AddMinutes(-5)){ [void]$m.Move($b) } }; $o.Session.SendAndReceive($false); Rep $true }}
+w_recup=@{u={ $f=Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Office\UnsavedFiles" -File -EA SilentlyContinue|Sort-Object LastWriteTime -Descending|Select-Object -First 1; if(-not $f){ return Rep $false "Il n'y a pas de document à retrouver dans Word." }; Start-Process 'winword.exe' ('"'+$f.FullName+'"'); $x=Rep $true 'Le document est ouvert dans Word. Enregistrez-le tout de suite.'; $x.vu=$true; $x }}
+m_ligne=@{u={ $o=Outlook-Ouvert; if(-not $o){ return Rep $false 'Ouvrez Outlook, puis recommencez.' }; if($o.Session.Offline){ $o.ActiveExplorer().CommandBars.ExecuteMso('ToggleOnline'); Start-Sleep 3 }; $o.Session.SendAndReceive($false); Rep (-not $o.Session.Offline) }}
+m_envoi=@{u={ $o=Outlook-Ouvert; if(-not $o){ return Rep $false 'Ouvrez Outlook, puis recommencez.' }; $b=$o.Session.GetDefaultFolder(16); foreach($m in @($o.Session.GetDefaultFolder(4).Items)){ if($m.CreationTime -lt (Get-Date).AddMinutes(-5)){ [void]$m.Move($b) } }; $o.Session.SendAndReceive($false); Rep $true }}
 p_ext=@{u={ Start-Process 'https://chromewebstore.google.com/detail/lcncnhcecgfjoepagjcnpemjpfmimdcn'; $x=Rep $true "La page est ouverte dans votre navigateur. Cliquez sur Ajouter, puis sur Ajouter l'extension."; $x.vu=$true; $x }}
 }
 # ── solutions proposées pendant la conversation ──
