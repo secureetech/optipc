@@ -11,6 +11,11 @@
 #define AppPublisher "H2OCONSULTING - FZCO (SecureeTech)"
 #define AppURL       "https://secureetech.com/logiciel-optimisation-pc/"
 #define AppExe       "OptiPC.exe"
+#if FileExists(AddBackslash(SourcePath) + "..\build\AgentVirtuel.exe")
+  #define AgentInclus "True"
+#else
+  #define AgentInclus "False"
+#endif
 
 [Setup]
 ; Meme AppId que la V1 : Windows voit une mise a jour, pas un second logiciel.
@@ -64,6 +69,8 @@ Source: "..\build\OptiPC.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\OptiPC.exe.config"; DestDir: "{app}"; Flags: ignoreversion
 ; Lanceur sans droits inscrit dans la cle Run (visible dans Gestionnaire des taches > Demarrage)
 Source: "..\build\OptiPCDemarrage.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Agent virtuel SecureeTech (25/12/2026) : assistant de depannage, livre avec OptiPC. Absent si le workflow ne l'a pas compile.
+Source: "..\build\AgentVirtuel.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "OptiPC.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Moteur d'affichage de Windows (WebView2) : installe seulement s'il manque.
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
@@ -89,6 +96,9 @@ Type: files; Name: "{app}\ui.html"
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{group}\Désinstaller {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{group}\Agent virtuel SecureeTech"; Filename: "{app}\AgentVirtuel.exe"; Comment: "Un souci avec l'ordinateur ? Cliquez ici."; Check: AgentPresent
+; La bouee sur le Bureau : posee une seule fois. Si le client l'enleve, les mises a jour ne la remettent pas.
+Name: "{commondesktop}\Agent virtuel SecureeTech"; Filename: "{app}\AgentVirtuel.exe"; Comment: "Un souci avec l'ordinateur ? Cliquez ici."; Check: AgentPremiereFois
 
 ; Le demarrage automatique (tache planifiee "OptiPC" -AuDemarrage) est cree ici, par
 ; l'installateur qui a deja les droits administrateur, y compris lors des mises a jour
@@ -102,6 +112,7 @@ Filename: "{app}\{#AppExe}"; Description: "Lancer {#AppName}"; Flags: nowait pos
 Filename: "{app}\{#AppExe}"; Flags: nowait runascurrentuser; Check: WizardSilent
 
 [UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM AgentVirtuel.exe"; Flags: runhidden; RunOnceId: "KillAgent"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#AppExe}"; Flags: runhidden; RunOnceId: "KillOptiPC"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM OptiPCDemarrage.exe"; Flags: runhidden; RunOnceId: "KillLanceur"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""OptiPC"" /F"; Flags: runhidden; RunOnceId: "DelTask"
@@ -120,6 +131,16 @@ begin
   else if RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', V) and (V <> '') and (V <> '0.0.0.0') then Result := False;
 end;
 
+function AgentPresent(): Boolean;
+begin
+  Result := {#AgentInclus};
+end;
+
+function AgentPremiereFois(): Boolean;
+begin
+  Result := AgentPresent() and not RegValueExists(HKLM, 'SOFTWARE\SecureeTech\OptiPC', 'AgentBureau');
+end;
+
 procedure StopOptiPC();
 var
   Code: Integer;
@@ -127,6 +148,7 @@ begin
   { Fermer OptiPC (V1 ou 2.0) s'il tourne, sinon OptiPC.exe est verrouille }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM OptiPC.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM OptiPCDemarrage.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM AgentVirtuel.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1000);
 end;
 
@@ -178,6 +200,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    if AgentPresent() then RegWriteStringValue(HKLM, 'SOFTWARE\SecureeTech\OptiPC', 'AgentBureau', '1');
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall');

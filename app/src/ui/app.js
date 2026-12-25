@@ -81,8 +81,9 @@ function loading(s,m){
 }
 
 /* ── Thème et taille du texte ──────────────────────────────────────── */
-function getThemePref(){ try{ return localStorage.getItem('optipc_theme')||'light'; }catch(e){ return 'light'; } }
-function effectiveTheme(p){ if(p==='auto'){ try{ return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'; }catch(e){ return 'light'; } } return p==='dark'?'dark':'light'; }
+// Par défaut (25/12/2026) : clair de 7 h à 19 h, sombre le soir. Un choix fait par le client reste prioritaire.
+function getThemePref(){ try{ return localStorage.getItem('optipc_theme')||'heure'; }catch(e){ return 'heure'; } }
+function effectiveTheme(p){ if(p==='heure'){ const h=new Date().getHours(); return h>=7&&h<19?'light':'dark'; } if(p==='auto'){ try{ return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'; }catch(e){ return 'light'; } } return p==='dark'?'dark':'light'; }
 function applyTheme(){
   const pref=getThemePref(), t=effectiveTheme(pref);
   document.documentElement.setAttribute('data-theme',t);
@@ -96,6 +97,7 @@ function applyTheme(){
 }
 function setTheme(p){ try{ localStorage.setItem('optipc_theme',p); }catch(e){} applyTheme(); }
 function toggleTheme(){ setTheme(effectiveTheme(getThemePref())==='dark'?'light':'dark'); }
+setInterval(()=>{ const t=effectiveTheme(getThemePref()); if(document.documentElement.getAttribute('data-theme')!==t)applyTheme(); },60000);
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if(getThemePref()==='auto')applyTheme(); }); }catch(e){}
 /* Taille de l'affichage : le choix du client (Normal / Grand / Très grand) multiplié par un ajustement
    automatique. Sur un petit écran, ou quand Windows agrandit tout (125 %, 150 %), l'interface est
@@ -1224,6 +1226,25 @@ async function sendSupport(){
   b.disabled=false; b.textContent='Envoyer mon message';
 }
 
+/* ── Signaler un bug, ouvrir l'Agent virtuel (25/12/2026) ── */
+function openBug(){ $('bug-msg').textContent=''; const m=_supportMemo(); if(!$('bug-mail').value&&m.email)$('bug-mail').value=m.email; $('bug-ov').classList.add('show'); setTimeout(()=>$('bug-texte').focus(),80); }
+function closeBug(){ $('bug-ov').classList.remove('show'); }
+async function sendBug(){
+  const texte=$('bug-texte').value.trim(), email=$('bug-mail').value.trim(), m=$('bug-msg'), b=$('bug-go');
+  const dire=(t,ok)=>{ m.style.color=ok?'var(--green)':'var(--red)'; m.textContent=t; };
+  if(texte.length<5)return dire('Décrivez le bug en quelques mots.');
+  if(email&&!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email))return dire('Vérifiez votre adresse e-mail, ou laissez la case vide.');
+  b.disabled=true; b.textContent='Envoi…';
+  try{ const page=(document.querySelector('.sb-item.active')||{dataset:{}}).dataset.sec||''; const r=await API.post('/api/bug',{texte,email,page},35000);
+    dire(r.msg||'',r.ok); if(r.ok){ $('bug-texte').value=''; toast('Merci, le bug est signalé','ok'); setTimeout(closeBug,2000); } }
+  catch(e){ dire('Envoi impossible pour le moment. Vérifiez Internet, puis réessayez.'); }
+  b.disabled=false; b.textContent='Envoyer';
+}
+async function openAgent(){
+  try{ const r=await API.post('/api/suite/open',{id:'agent'},20000); if(r&&r.ok){ toast('Ouverture de l’Agent virtuel…','ok'); return; } }catch(e){}
+  ouvrirLien('https://api.secureetech.com/v1/agent/download');
+}
+
 /* ── Gratuit / Premium : affichage ─────────────────────────────────── */
 function _setFreeUI(){
   const tp=$('tb-prem'); if(tp){ tp.classList.remove('is-on'); tp.querySelector('span').textContent='Passer en Premium'; tp.onclick=openPremium; }
@@ -1280,8 +1301,8 @@ function _setProUI(info){
 }
 function renderPlanCompare(){
   const el=$('plan-compare'); if(!el)return;
-  const free=[['Analyse complète de l’ordinateur',1],['Nettoyage de la moitié des fichiers inutiles',1],['Espace disque : 500 Mo par nettoyage',1],['État des disques et liste des appareils du réseau',1],['3 désinstallations par mois, 2 programmes retirés du démarrage',1],['Détection des virus et logiciels espions',1],['Suppression et quarantaine des menaces',0],['Nettoyage avancé, Windows.old et registre',0],['Nettoyage automatique planifié',0],['Mises à jour des logiciels en un clic',0],['Assistance prioritaire par e-mail',0]];
-  const prem=[['Tout ce que contient la version gratuite',0],['Supprime réellement les menaces détectées',1],['Quarantaine réversible : zéro risque de fausse alerte',1],['Espace disque sans limite + nettoyage avancé',1],['Nettoyage automatique : PC propre sans y penser',1],['Mises à jour des logiciels en un clic',1],['Rapport technicien en PDF',1],['Assistance prioritaire par e-mail',1]];
+  const free=[['Analyse complète de l’ordinateur',1],['Nettoyage de la moitié des fichiers inutiles',1],['Espace disque : 500 Mo par nettoyage',1],['État des disques et liste des appareils du réseau',1],['3 désinstallations par mois, 2 programmes retirés du démarrage',1],['Détection des virus et logiciels espions',1],['Suppression et quarantaine des menaces',0],['Nettoyage avancé, Windows.old et registre',0],['Nettoyage automatique planifié',0],['Réparations par l’Agent virtuel',0],['Mises à jour des logiciels en un clic',0],['Assistance prioritaire par e-mail',0]];
+  const prem=[['Tout ce que contient la version gratuite',0],['Supprime réellement les menaces détectées',1],['Quarantaine réversible : zéro risque de fausse alerte',1],['Espace disque sans limite + nettoyage avancé',1],['Nettoyage automatique : PC propre sans y penser',1],['L’Agent virtuel répare à votre place',1],['Mises à jour des logiciels en un clic',1],['Rapport technicien en PDF',1],['Assistance prioritaire par e-mail',1]];
   el.innerHTML='<div class="cmp-wrap">'
     +'<div class="cmp-col"><div class="cmp-head">Gratuit'+(_isPro?'':' <span class="cmp-badge-cur">Votre version</span>')+'</div><div class="cmp-sub">Pour voir ce qui ne va pas et faire le ménage de base.</div><div class="cmp-price" style="color:var(--dim)">0 €<small>Sans limite de durée, sans publicité</small></div><ul class="cmp-list">'+free.map(f=>'<li class="cmp-li'+(f[1]?'':' no')+'"><span>'+(f[1]?'✅':'🔒')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta ghost" onclick="revokeLicense()">Revenir à la version gratuite</button>':'<button class="cmp-cta ghost" disabled>Version actuelle</button>')+'</div>'

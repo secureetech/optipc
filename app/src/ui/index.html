@@ -5,7 +5,7 @@
 <title>OptiPC</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="app.css">
-<script>try{var t=localStorage.getItem('optipc_theme')||'light';if(t==='auto'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);var z=parseFloat(localStorage.getItem('optipc_zoom'))||1;document.documentElement.style.zoom=z*Math.max(0.6,Math.min(1,innerWidth/1500,innerHeight/800));}catch(e){}</script>
+<script>try{var t=localStorage.getItem('optipc_theme')||'heure';if(t==='heure'){var h=new Date().getHours();t=h>=7&&h<19?'light':'dark';}if(t==='auto'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);var z=parseFloat(localStorage.getItem('optipc_zoom'))||1;document.documentElement.style.zoom=z*Math.max(0.6,Math.min(1,innerWidth/1500,innerHeight/800));}catch(e){}</script>
 </head>
 <body>
 
@@ -17,6 +17,7 @@
   <span class="tb-sub">by SecureeTech</span>
   <span class="tb-sp"></span>
   <span class="tb-pill nd" id="tb-status" title="État de protection"><span class="dot"></span><span id="top-status-txt">Prêt</span></span>
+  <button type="button" class="tb-btn nd" onclick="openAgent()" title="Un souci avec l’ordinateur ? L’Agent virtuel cherche et répare"><img src="agent.svg" width="18" height="18" alt=""><span>Agent virtuel</span></button>
   <button type="button" class="tb-btn nd" onclick="openSupport()" title="Écrire au support"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><circle cx="12" cy="17" r=".6"/></svg><span>Aide</span></button>
   <button type="button" class="tb-prem shine nd" id="tb-prem" onclick="openPremium()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>Passer en Premium</span></button>
   <button type="button" class="tb-btn nd" id="tb-theme" onclick="toggleTheme()" aria-label="Changer de thème">
@@ -156,6 +157,7 @@
     <div class="card-title">Les autres logiciels SecureeTech</div>
     <div class="card-sub" style="margin:4px 0 0">Gratuits à télécharger. Version Premium incluse avec un abonnement SecureeTech.</div>
     <div class="suite-grid">
+      <div class="suite-card is-installed" id="suite-agent"><div class="suite-t"><img src="agent.svg" width="24" height="24" alt="" style="vertical-align:-6px;margin-right:6px">Agent virtuel<span class="suite-ok">✓ Installé</span></div><div class="suite-d">Imprimante, Internet, mails, son… Il cherche la panne et vous guide gratuitement. Il répare à votre place avec OptiPC Premium.</div><button type="button" class="btn-su btn-soft suite-open" onclick="openAgent()">Ouvrir l’Agent virtuel</button></div>
       <div class="suite-card" id="suite-pdf"><div class="suite-t">📄 SecureeTech PDF<span class="suite-ok">✓ Installé</span></div><div class="suite-d">Lire, modifier, remplir, signer et fusionner vos PDF en toute simplicité.</div><button type="button" class="btn-su btn-primary suite-get" onclick="ouvrirLien('https://api.secureetech.com/v1/pdf/download')">Télécharger gratuitement</button><button type="button" class="btn-su btn-soft suite-open" onclick="openSuiteApp('pdf')">Ouvrir SecureeTech PDF</button></div>
       <div class="suite-card" id="suite-recovery"><div class="suite-t">♻️ SecureeTech Recovery<span class="suite-ok">✓ Installé</span></div><div class="suite-d">Retrouvez les photos et fichiers supprimés par erreur, même après la Corbeille.</div><button type="button" class="btn-su btn-primary suite-get" onclick="ouvrirLien('https://api.secureetech.com/v1/recovery/download')">Télécharger gratuitement</button><button type="button" class="btn-su btn-soft suite-open" onclick="openSuiteApp('recovery')">Ouvrir SecureeTech Recovery</button></div>
       <div class="suite-card" id="suite-extension"><div class="suite-t">🛡️ Extension SecureeTech Protection<span class="suite-ok">✓ Installée</span></div><div class="suite-d">Bloque les publicités, le pistage et les liens dangereux dans Chrome et Edge.</div><button type="button" class="btn-su btn-primary suite-get" onclick="installExtension()">Ajouter à mon navigateur</button></div>
@@ -449,7 +451,7 @@
   <div class="grid2">
     <div class="card">
       <div class="card-title">Apparence</div>
-      <div class="setting-row"><div><div class="t">Thème</div><div class="d">Clair par défaut</div></div><div class="seg" id="set-theme"><button data-v="light" onclick="setTheme('light')">Clair</button><button data-v="dark" onclick="setTheme('dark')">Sombre</button><button data-v="auto" onclick="setTheme('auto')">Comme Windows</button></div></div>
+      <div class="setting-row"><div><div class="t">Thème</div><div class="d">Selon l’heure : clair le jour, sombre de 19 h à 7 h</div></div><div class="seg" id="set-theme"><button data-v="heure" onclick="setTheme('heure')">Selon l’heure</button><button data-v="light" onclick="setTheme('light')">Clair</button><button data-v="dark" onclick="setTheme('dark')">Sombre</button><button data-v="auto" onclick="setTheme('auto')">Comme Windows</button></div></div>
       <div class="setting-row"><div><div class="t">Taille du texte</div><div class="d">Agrandit tout le logiciel</div></div><div class="seg" id="set-zoom"><button data-v="1" onclick="setZoom('1')">Normal</button><button data-v="1.12" onclick="setZoom('1.12')">Grand</button><button data-v="1.25" onclick="setZoom('1.25')">Très grand</button></div></div>
       <div class="setting-row"><div><div class="t">Sons de l'interface</div><div class="d">Petit son lors des changements d'onglet</div></div><label class="tog-mini"><input type="checkbox" id="tog-sounds" checked onchange="setNotif('sounds',this.checked)"><span class="tog-mini-sl"></span></label></div>
     </div>
@@ -502,7 +504,7 @@
     <div class="card">
       <div class="card-title">Assistance</div>
       <div class="card-sub">Une question, un souci ? Écrivez-nous : un technicien SecureeTech vous répond par e-mail, du lundi au vendredi.</div>
-      <div class="row" style="flex-wrap:wrap"><button class="btn-su btn-primary" onclick="openSupport()">Écrire au support</button><span class="dim">ou directement à <b style="color:var(--acc-text)">support@secureetech.com</b></span></div>
+      <div class="row" style="flex-wrap:wrap"><button class="btn-su btn-primary" onclick="openSupport()">Écrire au support</button><button class="btn-su btn-soft" onclick="openBug()">Signaler un bug</button><span class="dim">ou directement à <b style="color:var(--acc-text)">support@secureetech.com</b></span></div>
     </div>
     <div class="card">
       <div class="card-title">À propos</div>
@@ -601,6 +603,18 @@
   <label class="trial-lbl">Votre message<textarea class="inp" id="cb-texte" rows="3" style="resize:vertical;min-height:80px;font-family:inherit" placeholder="Expliquez-nous en quelques mots…"></textarea></label>
   <div id="cb-msg" style="font-size:13px;font-weight:700;margin-bottom:10px"></div>
   <button class="trial-cta" id="cb-go" onclick="sendSupport()">Envoyer mon message</button>
+  <button type="button" class="btn-su btn-ghost" style="width:100%;margin-top:8px" onclick="closeSupport();openBug()">Signaler un bug d’OptiPC</button>
+</div></div>
+
+<div class="ov" id="bug-ov" onclick="if(event.target===this)closeBug()"><div class="ov-box trial-box">
+  <button class="ov-close" onclick="closeBug()" aria-label="Fermer">&times;</button>
+  <div style="font-size:19px;font-weight:800;margin-bottom:6px">Signaler un bug</div>
+  <div class="dim" style="font-size:13.5px;margin-bottom:14px">Dites-nous ce qui ne marche pas dans OptiPC. Nous le corrigeons dans une prochaine version.</div>
+  <label class="trial-lbl">Que s’est-il passé ?<textarea class="inp" id="bug-texte" rows="4" style="resize:vertical;min-height:100px;font-family:inherit"></textarea></label>
+  <label class="trial-lbl"><span>Votre e-mail <span class="cb-opt">(facultatif, pour vous répondre)</span></span><input class="inp" id="bug-mail" type="email" autocomplete="email"></label>
+  <div class="dim" style="font-size:12.5px;margin-bottom:10px">OptiPC joint sa version, celle de Windows et la page ouverte. Rien d’autre.</div>
+  <div id="bug-msg" role="alert" style="font-size:13px;font-weight:700;margin-bottom:10px"></div>
+  <button class="trial-cta" id="bug-go" onclick="sendBug()">Envoyer</button>
 </div></div>
 
 <div class="ov" id="fix-ov"><div class="ov-box" style="max-width:480px;text-align:center">

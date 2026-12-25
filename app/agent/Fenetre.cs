@@ -55,6 +55,8 @@ namespace AgentVirtuel
                 var exe = Application.ExecutablePath;
                 var temoin = Path.Combine(Program.Dossier, "raccourci.txt");
                 if (exe.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase) || exe.IndexOf("\\Temp\\", StringComparison.OrdinalIgnoreCase) >= 0) return;
+                // Installé par OptiPC ou par son installateur : c'est l'installateur qui pose l'icône.
+                if (exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), StringComparison.OrdinalIgnoreCase)) return;
                 var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Agent virtuel SecureeTech.lnk");
                 if (File.Exists(temoin) && File.ReadAllText(temoin) == exe) return;
                 dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));

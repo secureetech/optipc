@@ -1132,6 +1132,18 @@ function Send-OptiSupportMessage($prenom, $email, $sujet, $message, $age = '', $
     @{ok=$false;msg="Le message n'a pas pu etre envoye. Ecrivez-nous directement a support@secureetech.com."}
 }
 
+function Send-OptiBugReport($texte, $email = '', $page = ''){
+    # « Signaler un bug » (25/12/2026) : recu par api.secureetech.com, qui previent le support par e-mail.
+    if(([string]$texte).Trim().Length -lt 5){ return @{ok=$false;msg='Décrivez le bug en quelques mots.'} }
+    $mid = ''; try{ $mid = (Get-MachineFingerprint).Substring(0,16) }catch{}
+    $win = ''; try{ $win = [string](Get-CimInstance Win32_OperatingSystem).Caption + ' ' + [Environment]::OSVersion.Version }catch{}
+    $body = @{app='optipc';version=[string](Get-OptiPCVersion);poste=$mid;texte=[string]$texte;email=[string]$email;contexte=@{windows=$win;page=[string]$page}}
+    $r = Invoke-OptiPCWeb ((Get-OptiPCApiBase) + '/v1/bug') 'POST' $body 25
+    if($r.ok){ return @{ok=$true;msg='Merci, votre signalement est envoyé.'} }
+    if($r.serverMessage){ return @{ok=$false;msg=[string]$r.serverMessage} }
+    @{ok=$false;msg="L'envoi n'a pas marché. Vérifiez Internet, puis réessayez."}
+}
+
 # ─── PLANIFICATION ET RAPPELS (appeles par le logiciel natif) ─────────────────
 
 function Write-OptiSchedLog($msg){
@@ -1298,6 +1310,12 @@ function Get-OptiSecureeTechSuite {
 
 function Open-OptiSecureeTechApp([string]$id){
     # Ouvre un logiciel SecureeTech installe (liste fermee : pdf, recovery).
+    if($id -eq 'agent'){
+        # Agent virtuel : livre dans le dossier d'OptiPC, lance sans droits administrateur via l'Explorateur.
+        $a = Join-Path ([AppDomain]::CurrentDomain.BaseDirectory) 'AgentVirtuel.exe'
+        if(-not (Test-Path -LiteralPath $a)){ return @{ok=$false;msg='Logiciel introuvable'} }
+        try{ Start-Process 'explorer.exe' -ArgumentList ('"' + $a + '"'); return @{ok=$true} }catch{ return @{ok=$false;msg=$_.Exception.Message} }
+    }
     $match = @{ pdf='^SecureeTech PDF'; recovery='^SecureeTech Recovery' }[$id]
     if(-not $match){ return @{ok=$false} }
     $keys = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')
