@@ -55,7 +55,7 @@ main{padding:0}#win{width:100%;border-radius:0;box-shadow:none}#red{display:none
 <script>/*BASE-EN-LIGNE*/</script>
 <script>
 {
-const BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>202612250812&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;
+const BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>202612250816&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;
 const F=BASE?BASE.F:[{"c":"Son","t":"Je n'ai plus de son","v":["mon pc est muet","j'entends rien","le haut parleur marche plus","plus aucun bruit"],"e":["Cliquez sur le haut-parleur en bas à droite de l'écran.","Montez le volume et vérifiez qu'il n'est pas barré.","Si vous avez des enceintes, vérifiez qu'elles sont allumées et branchées.","Redémarrez l'ordinateur."]},
 {"c":"Son","t":"Le son est trop faible","v":["j'entends mal","volume trop bas","son pas assez fort"],"e":["Cliquez sur le haut-parleur en bas à droite et montez le volume à 100.","Vérifiez aussi le volume dans la vidéo ou le logiciel.","Montez le bouton de volume de vos enceintes si elles en ont un."]},
 {"c":"Son","t":"Le son sort du mauvais appareil","v":["son dans la télé au lieu du pc","changer de haut parleur","son sort pas des enceintes"],"e":["Cliquez sur le haut-parleur en bas à droite.","Cliquez sur la petite flèche ou l'icône à côté du volume.","Choisissez l'appareil que vous voulez entendre."]},
@@ -4149,7 +4149,7 @@ const traiter=q=>{vjeton++;const p=plat(q);if(p.split(' ').length>1&&!/^(non|oui
  const etait=D.enCours();if(etait){const m=add(esc(q),'moi'),r=D.lire(q);voir(m);return void dabord(m,r,q)}lancerQ(q)};
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').value='';trace.push(q);if(q.split(' ').length>2)tape=q;parle(q)});
 fil.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,x=b.textContent;
- if(d.app){if(d.app==='journal')return journal();if(d.app==='copie')return void appel('journal').then(z=>navigator.clipboard.writeText((JSON.stringify({pc:PC,bugs,appris,stats,dossiers:dossiers.slice(0,10)},null,1)+'\n\n'+(z.dit||'')).replace(/[\w.+-]+@[\w-]+\.\w+/g,'[mail]')).then(()=>b.textContent='Copié',()=>b.textContent='Copie impossible');const a=appris.find(a=>a.id==d.id);if(a){if(d.app==='oui')a.ok=1;else appris=appris.filter(z=>z!==a);ranger('st-appris',appris)}b.closest('.rep').remove();return equipe()}
+ if(d.app){if(d.app==='journal')return journal();if(d.app==='copie')return void appel('journal').then(z=>navigator.clipboard.writeText((JSON.stringify({pc:PC,bugs,appris,stats,dossiers:dossiers.slice(0,10)},null,1)+'\n\n'+(z.dit||'')).replace(/[\w.+-]+@[\w-]+\.\w+/g,'[mail]'))).then(()=>b.textContent='Copié',()=>b.textContent='Copie impossible');const a=appris.find(a=>a.id==d.id);if(a){if(d.app==='oui')a.ok=1;else appris=appris.filter(z=>z!==a);ranger('st-appris',appris)}b.closest('.rep').remove();return equipe()}
  trace.push(x.slice(0,50));if(d.g&&!d.v)vers({g:d.g,n1:x});else if(d.th)vers({th:+d.th,n1:x});else if(d.i)vers({i:F[+d.i].t,n1:F[+d.i].t});else if(d.lib)pasCompris(derniereQ);else if(d.a==='ok')reussi();else if(d.a==='themes'||d.a==='libre')change();else if(d.a==='non'&&pas)compter(pas.t,0);if(d.v)return verif(d,x);
  if(d.ouv)return ouvrirPas();
  if(d.lib){D.tous();neuf();pas=null;const m=add(esc(x),'moi'),r=D.lire(derniereQ);voir(m);return void dabord(m,r,derniereQ)}

@@ -85,7 +85,7 @@ bout(" if(d.ext){","if(d.s){vjeton++;return suivre"," if(d.ext){const m=add(esc(
 s=s.replace(/OPTI=\[[^\]]*\]/,"OPTI=['force']");
 // pour l'équipe : tout copier d'un coup
 r('<button data-app="journal">Voir le journal complet</button>','<button data-app="journal">Voir le journal complet</button><button data-app="copie">Tout copier pour SecureeTech</button>');
-r("if(d.app==='journal')return journal();","if(d.app==='journal')return journal();if(d.app==='copie')return void appel('journal').then(z=>navigator.clipboard.writeText((JSON.stringify({pc:PC,bugs,appris,stats,dossiers:dossiers.slice(0,10)},null,1)+'\\n\\n'+(z.dit||'')).replace(/[\\w.+-]+@[\\w-]+\\.\\w+/g,'[mail]')).then(()=>b.textContent='Copié',()=>b.textContent='Copie impossible');");
+r("if(d.app==='journal')return journal();","if(d.app==='journal')return journal();if(d.app==='copie')return void appel('journal').then(z=>navigator.clipboard.writeText((JSON.stringify({pc:PC,bugs,appris,stats,dossiers:dossiers.slice(0,10)},null,1)+'\\n\\n'+(z.dit||'')).replace(/[\\w.+-]+@[\\w-]+\\.\\w+/g,'[mail]'))).then(()=>b.textContent='Copié',()=>b.textContent='Copie impossible');");
 r("${d.pts} points vérifiés, ${d.bons} bons.","${d.pts} point${d.pts>1?'s':''} vérifié${d.pts>1?'s':''}, ${d.bons} bon${d.bons>1?'s':''}.");
 r("Lancer l'analyse OptiPC","Lancer l'analyse antivirus");
 // outils nommés par le client, matériel et achat
@@ -101,4 +101,5 @@ r("if(d.v==='lot')return lot(d.g);","if(d.v==='lot')return lot(d.g);\n if(d.v===
 s=s.replace(/PCS\.soucis\.hist=[^\n]*?choisirPC\('soucis'\);/,'');
 s=s.replace(/Dans la maquette, l'ordinateur est fictif[^\n]*/,'').replace(' (remplace le PC fictif de la maquette)','');if(/maquette/i.test(s))throw Error('reste maquette');
 r('</body></html>',"<script>chrome.webview.postMessage({n:0,quoi:'pret',id:'',p:'',adm:''})</script></body></html>");
+for(const x of s.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(x[1]); // arrête tout si le code est cassé
 fs.writeFileSync(D+'index.html',s);console.log('fenêtre :',Math.round(s.length/1024),'Ko');
