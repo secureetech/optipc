@@ -85,7 +85,44 @@ function Disque-Libre { [int]((Get-CimInstance Win32_LogicalDisk -Filter "Device
 function Ouvre([string]$x,[string]$a=''){ if($a){ Start-Process $x $a }else{ Start-Process $x } }
 function Pnp-Relancer($l){ $n=0; foreach($d in $l){ Disable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false -EA SilentlyContinue; Start-Sleep 2; Enable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false -EA SilentlyContinue; Start-Sleep 1; if((Get-PnpDevice -InstanceId $d.InstanceId).Status -eq 'OK'){ $n++ } }; $n -gt 0 }
 # ── soucis trouvés par le diagnostic ──
+function Tb-Fermer { foreach($x in @(Get-Process thunderbird -EA SilentlyContinue)){ if($x.MainWindowHandle -ne 0){ [void]$x.CloseMainWindow() } }; Start-Sleep 5; -not (Get-Process thunderbird -EA SilentlyContinue) }
+# Change des réglages de Thunderbird : fermé, et avec une copie de sauvegarde.
+function Tb-Ecrire($v){
+    if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }
+    $f=Join-Path (Tb-Profil) 'prefs.js'; Copy-Item -LiteralPath $f "$f.bouee" -Force; $t=[IO.File]::ReadAllText($f).TrimEnd()+"`n"
+    foreach($k in $v.Keys){ $x=$v[$k]; $w=if($x -is [string]){ '"'+$x+'"' }else{ ([string]$x).ToLower() }; $l="user_pref(`"$k`", $w);"; $re='(?m)^user_pref\("'+[regex]::Escape($k)+'",.*\);\r?$'; if([regex]::IsMatch($t,$re)){ $t=[regex]::Replace($t,$re,$l) }else{ $t+="$l`n" } }
+    [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding $false)); Start-Process thunderbird.exe -EA SilentlyContinue; Rep $true
+}
+function Tb-Serveurs([string]$quoi){
+    $x=Tb-Comptes (Tb-Profil); $v=@{}
+    if($quoi -eq 'ent'){ foreach($c in $x.compte){ if($c.fai -and -not (Tcp $c.h $c.port 4000)){ $f=$global:FAIS[$c.fai]; $h=if($c.type -eq 'imap'){$f.i}else{$f.p}; $po=if($c.type -eq 'imap'){993}else{995}; if($h -and (Tcp $h $po 4000)){ $v["$($c.n).hostname"]=$h; $v["$($c.n).port"]=$po; $v["$($c.n).socketType"]=3 } } } }
+    else{ foreach($c in $x.envoi){ if($c.fai -and -not (Tcp $c.h $c.port 4000)){ $f=$global:FAIS[$c.fai]; if(Tcp $f.s $f.sp 4000){ $v["$($c.n).hostname"]=$f.s; $v["$($c.n).port"]=$f.sp; $v["$($c.n).try_ssl"]=$f.ss } } } }
+    if(-not $v.Count){ return Rep $false "Je ne connais pas les réglages officiels de cette adresse, ou le fournisseur est en panne en ce moment." }
+    $r=Tb-Ecrire $v; if($r.ok){ $r.dit='Les réglages officiels sont remis. Thunderbird peut vous redemander votre mot de passe : c''est normal.' }; $r
+}
+# Disque : le bon entretien selon le type. Un SSD ne se défragmente pas, cela l'use pour rien.
+function Disque-Optimiser { $d=Disque-Windows; $l=($env:SystemDrive)[0]; if($d.type -eq 'HDD'){ Optimize-Volume -DriveLetter $l -Defrag -EA Stop; Rep $true 'Votre disque dur est défragmenté.' } elseif(-not $d.type){ Optimize-Volume -DriveLetter $l -EA Stop; Rep $true "Windows a fait l'entretien qui convient à ce disque." } else { Optimize-Volume -DriveLetter $l -ReTrim -EA Stop; Rep $true "Votre disque est un SSD : il ne faut pas le défragmenter, cela l'use. J'ai fait son entretien normal à la place (TRIM)." } }
+# cleanmgr, avec seulement les cases sans risque : ni Corbeille, ni Téléchargements, ni ancienne version de Windows.
+function Disque-Nettoyer {
+    $av=(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'").FreeSpace; $k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
+    foreach($c in @(Get-ChildItem $k)){ $ok=$c.PSChildName -in 'Active Setup Temp Folders','D3D Shader Cache','Delivery Optimization Files','Downloaded Program Files','Internet Cache Files','Setup Log Files','System error memory dump files','System error minidump files','Temporary Files','Temporary Setup Files','Thumbnail Cache','Update Cleanup','Windows Defender','Windows Error Reporting Files','Windows Upgrade Log Files'; Set-ItemProperty -LiteralPath $c.PSPath StateFlags0077 $(if($ok){2}else{0}) -Type DWord -EA SilentlyContinue }
+    $p=Start-Process cleanmgr.exe "/d $($env:SystemDrive) /sagerun:77" -PassThru -WindowStyle Minimized; if(-not $p.WaitForExit(2700000)){ try{ $p.Kill() }catch{} }
+    [void](Executer 'dism.exe' '/Online /Cleanup-Image /StartComponentCleanup' 2700)
+    $g=[math]::Round(((Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'").FreeSpace-$av)/1GB,1); Rep $true $(if($g -gt 0.1){"$g gigas libérés."}else{'Le disque était déjà propre.'})
+}
+function Disque-Verifier {
+    $l=($env:SystemDrive)[0]; if(@(Get-PhysicalDisk|Where-Object{ [string]$_.HealthStatus -in 'Warning','Unhealthy' }).Count){ $x=Rep $true "Le disque donne des signes de fatigue. Copiez vos documents et vos photos aujourd'hui, avant toute autre chose."; $x.stop=$true; return $x }
+    if([string](Repair-Volume -DriveLetter $l -Scan) -match 'NoErrors'){ return Rep $true 'Le disque est en bon état, aucune erreur.' }
+    # équivalent de chkdsk /f : Windows répare avant de s'ouvrir
+    $r=Executer 'fsutil.exe' "dirty set $($env:SystemDrive)"; Rep ($r.code -eq 0) "Il y a des erreurs. Windows les réparera au prochain démarrage, avant de s'ouvrir. Ne l'éteignez pas pendant ce temps, même si c'est long."
+}
 $global:REP=@{
+t_ligne=@{u={ Tb-Ecrire @{'network.online'=$true;'offline.startup_state'=2} }}
+t_ent=@{u={ Tb-Serveurs 'ent' }}
+t_sor=@{u={ Tb-Serveurs 'sor' }}
+t_fant=@{u={ Get-Process thunderbird -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 2; Start-Process thunderbird.exe; Start-Sleep 5; Rep ([bool](Get-Process thunderbird -EA SilentlyContinue)) 'Thunderbird est rouvert.' }}
+t_plante=@{u={ if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }; $d=Tb-Profil; foreach($f in 'global-messages-db.sqlite'){ $x=Join-Path $d $f; if(Test-Path $x){ Move-Item -LiteralPath $x "$x.bouee" -Force } }; $c=Join-Path ($d -replace [regex]::Escape($env:APPDATA),$env:LOCALAPPDATA) 'startupCache'; if(Test-Path $c){ Remove-Item $c -Recurse -Force -EA SilentlyContinue }; Start-Process thunderbird.exe; $x=Rep $true "L'index est à neuf. Thunderbird le refait tout seul : la recherche sera complète dans une heure environ. Vos mails n'ont pas bougé."; $x.vu=$true; $x }}
+d_err=@{a={ $x=Disque-Verifier; $x.vu=$true; $x }}
 i_serv=@{a={ Rep (Service-Relancer 'Spooler') }}
 i_file=@{a={ Rep (File-Vider) }}
 i_pause=@{a={ param($o) Pause-Oter (Imp-Choisie $o.imp).n; Rep $true }}
@@ -160,7 +197,7 @@ veille=@{u={ foreach($x in 'monitor-timeout-ac 15','monitor-timeout-dc 10','stan
 fige=@{u={ $l=@(Get-Process|Where-Object{ $_.MainWindowHandle -ne 0 -and -not $_.Responding -and $_.ProcessName -notin 'explorer','BoueeDeSecours' }); if(-not $l.Count){ return Rep $false 'Aucun logiciel ne semble bloqué en ce moment.' }; $n=($l|ForEach-Object{ if($_.Description){$_.Description}else{$_.ProcessName} }) -join ', '; $l|Stop-Process -Force; Rep $true "Fermé : $n. Vous pouvez le rouvrir." }}
 office=@{a={ Office-Reparer 'QuickRepair' }}
 officeplus=@{a={ Office-Reparer 'FullRepair' }}
-outl=@{u={ $o=Outlook-Ouvert; if(-not $o){ return Rep $false 'Ouvrez Outlook, puis recommencez.' }; if($o.Session.Offline){ $o.ActiveExplorer().CommandBars.ExecuteMso('ToggleOnline'); Start-Sleep 3 }; $o.Session.SendAndReceive($false); Rep (-not $o.Session.Offline) 'Regardez si de nouveaux mails arrivent.' }}
+outl=@{u={ if((Tb-Profil) -and -not (Outlook-Ouvert)){ $r=Tb-Ecrire @{'network.online'=$true;'offline.startup_state'=2}; if($r.ok){ $r.dit='Thunderbird est en ligne. Regardez si de nouveaux mails arrivent.' }; return $r }; $o=Outlook-Ouvert; if(-not $o){ return Rep $false 'Ouvrez Outlook, puis recommencez.' }; if($o.Session.Offline){ $o.ActiveExplorer().CommandBars.ExecuteMso('ToggleOnline'); Start-Sleep 3 }; $o.Session.SendAndReceive($false); Rep (-not $o.Session.Offline) 'Regardez si de nouveaux mails arrivent.' }}
 heure=$global:REP.heure
 clav=@{u={ [void](& $global:REP.c_lang.u $null); [Bouee.Win]::CouperAideClavier(); if(-not (Portable) -and -not [Bouee.Win]::Verrou(0x90)){ [Bouee.Win]::Touches(0x90) }; Rep $true 'Tapez quelques lettres en bas pour essayer.' }}
 blue=@{u={ $ok=Radio-Mettre 'Bluetooth' 'On'; if($ok){ Start-Process 'ms-settings:bluetooth' }; Rep $ok $(if($ok){'Le Bluetooth est allumé. Regardez si votre appareil est dans la liste.'}else{"Je n'ai pas trouvé de Bluetooth sur cet ordinateur."}) }}
@@ -172,7 +209,9 @@ reveil=@{a={ foreach($m in '/setacvalueindex','/setdcvalueindex'){ [void](Execut
 index=@{a={ Stop-Service WSearch -Force; Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Search' SetupCompletedSuccessfully 0 -Type DWord; Rep (Service-Relancer 'WSearch') 'La recherche se refait. Elle sera complète dans une heure environ.' }}
 memv=@{a={ $c=Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $c -Property @{AutomaticManagedPagefile=$true}; Rep $true "C'est réglé. Redémarrez l'ordinateur quand vous pouvez." }}
 vign=@{u={ Get-Process explorer|Stop-Process -Force; Start-Sleep 1; Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Windows\Explorer" -Include thumbcache_*.db,iconcache_*.db -Recurse -Force -EA SilentlyContinue|Remove-Item -Force -EA SilentlyContinue; Start-Sleep 2; if(-not (Get-Process explorer -EA SilentlyContinue)){ Start-Process explorer.exe }; Rep $true 'Rouvrez votre dossier et regardez.' }}
-chk=@{a={ $l=($env:SystemDrive)[0]; $r=[string](Repair-Volume -DriveLetter $l -Scan); $s=@(Get-PhysicalDisk|Where-Object{ [string]$_.HealthStatus -ne 'Healthy' }).Count; if($s){ return Rep $true "Le disque donne des signes de fatigue. Copiez vos documents aujourd'hui." }; if($r -notmatch 'NoErrors'){ [void](Repair-Volume -DriveLetter $l -SpotFix -EA SilentlyContinue); return Rep $true 'Des erreurs ont été trouvées. Elles seront corrigées au prochain démarrage.' }; Rep $true 'Le disque est en bon état.' }}
+chk=@{a={ Disque-Verifier }}
+propre=@{a={ Disque-Nettoyer }}
+optim=@{a={ Disque-Optimiser }}
 activ=@{a={ $r=Executer 'cscript.exe' "//nologo $env:windir\System32\slmgr.vbs /ato" 90; $e=@(Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' and PartialProductKey is not null"|Where-Object{ $_.LicenseStatus -eq 1 }).Count; Rep ($e -gt 0) $(if($e){'Windows est activé.'}else{"Microsoft refuse encore l'activation."}) }}
 usbv=@{a={ foreach($m in '/setacvalueindex','/setdcvalueindex'){ [void](Executer 'powercfg.exe' "$m scheme_current 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0") }; [void](Executer 'powercfg.exe' '/setactive scheme_current'); [void](Executer 'pnputil.exe' '/scan-devices'); Rep $true 'Rebranchez votre appareil et regardez.' }}
 jeu=@{u={ Reg-Mettre 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 1; Rep $true 'Le mode Jeu est allumé. Relancez le jeu pour essayer.' }}

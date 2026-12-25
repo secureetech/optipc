@@ -9,7 +9,7 @@
     <RootNamespace>Bouee</RootNamespace>
     <ApplicationIcon>bouee.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Company>H2OCONSULTING - FZCO</Company>
     <Product>Bouée de secours</Product>
     <AssemblyTitle>Bouée de secours</AssemblyTitle>
@@ -31,6 +31,7 @@
   <ItemGroup>
     <EmbeddedResource Include="ui\index.html" LogicalName="ui/index.html" />
     <EmbeddedResource Include="moteur\*.ps1" LogicalName="moteur/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ui\base.version" LogicalName="base.version" />
     <EmbeddedResource Include="bouee.ico" LogicalName="bouee.ico" />
   </ItemGroup>
   <Target Name="EmbedWebView2" BeforeTargets="PrepareForBuild">

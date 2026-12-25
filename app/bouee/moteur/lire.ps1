@@ -94,10 +94,38 @@ word = {
     @{vu=$vu;ko=$ko;txt=$txt;office=1}
 }
 mail = {
-    $vu=@(); $ko=@(); $txt=@{}; $a=''; $o=Outlook-Ouvert
-    if($o){ $vu+='outlook','m_ligne'; if($o.Session.Offline){ $ko+='m_ligne' }
+    $vu=@(); $ko=@(); $txt=@{}; $r=@{outlook=1;mailapp='';mailfai=''}; $o=Outlook-Ouvert
+    $tb=Tb-Profil; $oc=[bool](Get-ChildItem 'HKCU:\Software\Microsoft\Office\16.0\Outlook\Profiles' -EA SilentlyContinue)
+    $def=[string](Reg-Lire 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto\UserChoice' 'ProgId')
+    if($tb -and (-not $oc -or $def -match 'Thunderbird' -or (Get-Process thunderbird -EA SilentlyContinue))){ $r.mailapp='tb' } elseif($oc){ $r.mailapp='oc' }
+    if($o -and $r.mailapp -ne 'tb'){ $vu+='outlook','m_ligne'; if($o.Session.Offline){ $ko+='m_ligne' }
         try{ $b=@($o.Session.GetDefaultFolder(4).Items|Where-Object{ $_.CreationTime -lt (Get-Date).AddMinutes(-5) }); $vu+='m_envoi'; if($b.Count){ $ko+='m_envoi'; $txt.m_envoi=@{t="$($b.Count) mail$(if($b.Count -gt 1){'s sont bloqués'}else{' est bloqué'}) dans la boîte d'envoi";d='Il empêche les autres de partir.'} } }catch{} }
-    @{vu=$vu;ko=$ko;txt=$txt;outlook=1}
+    if($r.mailapp -eq 'tb'){
+        $x=Tb-Comptes $tb; $web=Web-Repond; $vu+='t_inst','t_ligne','t_fant','t_plante','t_envoi','t_place'
+        if($x.compte.Count){ $r.mailfai=$x.compte[0].fai }
+        if($x.hors){ $ko+='t_ligne' }
+        # réglages du serveur : on frappe à la porte, sans mot de passe
+        if($web -and $x.compte.Count){ $vu+='t_ent'; $m=@($x.compte|Where-Object{ $_.h -and -not (Tcp $_.h $_.port 4000) })[0]; if($m){ $ko+='t_ent'; $txt.t_ent=@{t='Le serveur qui reçoit vos mails ne répond pas';d="Thunderbird cherche $($m.h), port $($m.port), pour $($m.u)."} } }
+        if($web -and $x.envoi.Count){ $vu+='t_sor'; $m=@($x.envoi|Where-Object{ $_.h -and -not (Tcp $_.h $_.port 4000) })[0]; if($m){ $ko+='t_sor'; $txt.t_sor=@{t='Le serveur qui envoie vos mails ne répond pas';d="Thunderbird cherche $($m.h), port $($m.port)."} } }
+        $p=@(Get-Process thunderbird -EA SilentlyContinue); if($p.Count -and -not @($p|Where-Object{ $_.MainWindowHandle -ne 0 }).Count){ $ko+='t_fant' } elseif(@($p|Where-Object{ $_.MainWindowHandle -ne 0 -and -not $_.Responding }).Count){ $ko+='t_fant'; $txt.t_fant=@{t='Thunderbird est bloqué';d='Sa fenêtre ne répond plus.'} }
+        $n=@(Bureau-Parti|Where-Object{ [string]$_.Properties[0].Value -eq 'thunderbird.exe' }).Count; if($n -ge 2){ $ko+='t_plante'; $txt.t_plante=@{t="Thunderbird a planté $n fois en deux semaines";d='Son index est la cause la plus fréquente.'} }
+        $n=Tb-Attente $tb; if($n){ $ko+='t_envoi'; $txt.t_envoi=@{t="$n mail$(if($n -gt 1){'s attendent'}else{' attend'}) dans la boîte d'envoi";d="Dans Thunderbird : les trois traits en haut à droite, Fichier, puis Envoyer les messages en attente."} }
+        $g=@(Get-ChildItem $tb -Recurse -File -EA SilentlyContinue|Where-Object{ -not $_.Extension -and $_.Length -gt 4GB }|Sort-Object Length -Descending)[0]; if($g){ $ko+='t_place'; $txt.t_place=@{t="Un dossier de mails est très lourd : $($g.Name), $([int]($g.Length/1GB)) gigas";d='Thunderbird devient lent. Dans Thunderbird, clic droit sur ce dossier, puis Compacter.'} }
+    }
+    $r.vu=$vu; $r.ko=$ko; $r.txt=$txt; $r
+}
+disk = {
+    $vu=@('d_err'); $ko=@(); $txt=@{}
+    $n=@(Get-WinEvent -FilterHashtable @{LogName='System';Id=55,98,130;Level=1,2;StartTime=(Get-Date).AddDays(-14)} -MaxEvents 50 -EA SilentlyContinue|Where-Object{ $_.ProviderName -match 'Ntfs' }).Count
+    $m=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='disk';Id=7,51;StartTime=(Get-Date).AddDays(-14)} -MaxEvents 50 -EA SilentlyContinue).Count
+    if($n -or $m){ $ko+='d_err'; $txt.d_err=@{t='Windows a noté des erreurs sur le disque';d="$($n+$m) en deux semaines."} }
+    @{vu=$vu;ko=$ko;txt=$txt}
+}
+# ce que l'ordinateur a dans le ventre, pour conseiller
+mat = {
+    $c=Get-CimInstance Win32_ComputerSystem; $d=Disque-Windows; $b=Get-CimInstance Win32_BIOS; $o=Get-CimInstance Win32_OperatingSystem
+    $m=@(Get-CimInstance Win32_PhysicalMemory -EA SilentlyContinue); $s=[int](@(Get-CimInstance Win32_PhysicalMemoryArray -EA SilentlyContinue)|Measure-Object MemoryDevices -Sum).Sum
+    @{modele="$($c.Manufacturer) $($c.Model)";ram=[int][math]::Round($c.TotalPhysicalMemory/1GB);barrettes=$m.Count;places=$s;cpu=([string]@(Get-CimInstance Win32_Processor)[0].Name -replace '\((R|TM)\)|CPU|@.*$','' -replace '\s+',' ').Trim();disque=$d.type;taille=$d.taille;bus=$d.bus;an=$b.ReleaseDate.Year;onze=[int]($o.BuildNumber -ge 22000);portable=[int](Portable)}
 }
 app = {
     $vu=@(); $ko=@(); $txt=@{}; $r=@{clavier='fr';souris=1;blue=1;mic=1;cam=1;ecran=1;usb=1;batt=1}
@@ -131,3 +159,26 @@ function Modules-Word { foreach($h in 'HKCU:\Software','HKLM:\SOFTWARE'){ foreac
 function Outlook-Ouvert { if(Get-Process OUTLOOK -EA SilentlyContinue){ try{ [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') }catch{ $null } } }
 # Taille conseillée, lue dans la fiche de l'écran lui-même (un seul écran branché)
 function Ecran-Natif { $m=@(Appareils @('Monitor')); if($m.Count -ne 1){ return $null }; $e=Reg-Lire "HKLM:\SYSTEM\CurrentControlSet\Enum\$($m[0].InstanceId)\Device Parameters" 'EDID'; if($e -isnot [byte[]] -or $e.Length -lt 72 -or ($e[54] -eq 0 -and $e[55] -eq 0)){ return $null }; $l=$e[56]+(($e[58] -band 0xF0)*16); $h=$e[59]+(($e[61] -band 0xF0)*16); if($l -ge 1024 -and $h -ge 600){ ,@($l,$h) } }
+
+# ── disque de Windows : SSD ou disque qui tourne ──
+function Disque-Windows { $r=@{type='';taille=0;bus=''}; try{ $n=(Get-Partition -DriveLetter ($env:SystemDrive)[0] -EA Stop).DiskNumber; $d=@(Get-PhysicalDisk -EA Stop|Where-Object{ [string]$_.DeviceId -eq [string]$n })[0]; if($d){ $r.bus=[string]$d.BusType; $r.taille=[int]($d.Size/1e9); $r.type=if($r.bus -match 'NVMe'){'SSD'}elseif($r.bus -match 'SD|MMC'){'eMMC'}elseif([string]$d.MediaType -in 'SSD','HDD'){[string]$d.MediaType}else{''} } }catch{}; $r }
+# ── Thunderbird ── (lecture des réglages seulement : jamais des mails ni des mots de passe)
+function Tb-Profil {
+    $b="$env:APPDATA\Thunderbird"; $f="$b\profiles.ini"; if(-not (Test-Path $f)){ return $null }
+    $t=[IO.File]::ReadAllText($f); $c=''
+    if($t -match '(?ms)^\[Install[^\]]*\][^\[]*?^Default=(.+?)\r?$'){ $c=$Matches[1] } elseif($t -match '(?ms)^\[Profile\d+\](?:(?!^\[).)*?^Path=(.+?)\r?$(?:(?!^\[).)*?^Default=1'){ $c=$Matches[1] } elseif($t -match '(?m)^Path=(.+?)\r?$'){ $c=$Matches[1] }
+    if(-not $c){ return $null }; $d=if($c -match '^[A-Za-z]:'){ $c }else{ Join-Path $b ($c -replace '/','\') }
+    if(Test-Path (Join-Path $d 'prefs.js')){ $d }
+}
+function Tb-Prefs($d){ $h=@{}; foreach($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $d 'prefs.js')),'(?m)^user_pref\("((?:mail\.(?:server|smtpserver|identity)\.|offline\.startup_state|network\.online)[^"]*)",\s*(.+?)\);\s*$')){ $h[$m.Groups[1].Value]=$m.Groups[2].Value.Trim('"') }; $h }
+$global:FAIS=@{orange=@{r='orange\.fr|wanadoo\.fr';i='imap.orange.fr';p='pop.orange.fr';s='smtp.orange.fr';sp=465;ss=3};free=@{r='free\.fr|aliceadsl\.fr';i='imap.free.fr';p='pop.free.fr';s='smtp.free.fr';sp=587;ss=2};sfr=@{r='sfr\.fr|neuf\.fr|cegetel\.net|club-internet\.fr|9online\.fr';i='imap.sfr.fr';p='pop.sfr.fr';s='smtp.sfr.fr';sp=465;ss=3};bouygues=@{r='bbox\.fr';i='imap4.bbox.fr';p='pop3.bbox.fr';s='smtp.bbox.fr';sp=587;ss=2};laposte=@{r='laposte\.net';i='imap.laposte.net';p='pop.laposte.net';s='smtp.laposte.net';sp=465;ss=3};gmail=@{r='gmail\.com|googlemail\.com';i='imap.gmail.com';p='pop.gmail.com';s='smtp.gmail.com';sp=465;ss=3};microsoft=@{r='(hotmail|outlook|live|msn)\.(fr|com)';i='outlook.office365.com';p='outlook.office365.com';s='smtp-mail.outlook.com';sp=587;ss=2};yahoo=@{r='yahoo\.(fr|com)|ymail\.com';i='imap.mail.yahoo.com';p='pop.mail.yahoo.com';s='smtp.mail.yahoo.com';sp=465;ss=3};icloud=@{r='(icloud|me|mac)\.com';i='imap.mail.me.com';p='';s='smtp.mail.me.com';sp=587;ss=2}}
+function Tb-Fai([string]$a){ foreach($k in $global:FAIS.Keys){ if($a -match "@($($global:FAIS[$k].r))$"){ return $k } }; '' }
+function Tb-Comptes($d){
+    $p=Tb-Prefs $d; $c=@(); $e=@(); $mails=@($p.Keys|Where-Object{ $_ -match '^mail\.identity\.[^.]+\.useremail$' }|ForEach-Object{ $p[$_] })
+    foreach($k in @($p.Keys|Where-Object{ $_ -match '^mail\.server\.(server\d+)\.type$' })){ $n=$k -replace '\.type$',''; $t=$p[$k]; if($t -notin 'imap','pop3'){ continue }
+        $u=[string]$p["$n.userName"]; if($u -notmatch '@'){ $u=[string]@($mails|Where-Object{ $_ -like "$u@*" })[0] }; $s=[int]$p["$n.socketType"]; $po=[int]$p["$n.port"]; if(-not $po){ $po=if($t -eq 'imap'){ if($s -eq 3){993}else{143} }else{ if($s -eq 3){995}else{110} } }
+        $c+=@{n=$n;type=$t;h=[string]$p["$n.hostname"];port=$po;u=$u;fai=(Tb-Fai $u)} }
+    foreach($k in @($p.Keys|Where-Object{ $_ -match '^mail\.smtpserver\.(smtp\d+)\.hostname$' })){ $n=$k -replace '\.hostname$',''; $s=[int]$p["$n.try_ssl"]; $po=[int]$p["$n.port"]; if(-not $po){ $po=if($s -eq 3){465}else{587} }; $u=[string]$p["$n.username"]; if($u -notmatch '@'){ $u=[string]@($mails)[0] }; $e+=@{n=$n;h=[string]$p[$k];port=$po;fai=(Tb-Fai $u)} }
+    $o=[int]$p['offline.startup_state']; @{compte=$c;envoi=$e;hors=($o -eq 3 -or ($o -eq 0 -and $p['network.online'] -eq 'false'))}
+}
+function Tb-Attente($d){ $f=Join-Path $d 'Mail\Local Folders\Unsent Messages'; if(-not (Test-Path $f) -or (Get-Item $f).Length -eq 0 -or (Get-Item $f).Length -gt 60MB){ return 0 }; $n=0; foreach($l in [IO.File]::ReadLines($f)){ if($l -match '^X-Mozilla-Status: ([0-9a-fA-F]{4})' -and -not ([Convert]::ToInt32($Matches[1],16) -band 8)){ $n++ } }; $n }

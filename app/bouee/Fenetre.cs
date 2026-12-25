@@ -91,7 +91,7 @@ namespace Bouee
                     if (u.Scheme == "data" || u.Scheme == "blob") return;
                     bool page = u.Host == Hote && (u.AbsolutePath == "/" || u.AbsolutePath == "/index.html");
                     e.Response = page
-                        ? _env.CreateWebResourceResponse(new MemoryStream(Program.Ressource("ui/index.html")), 200, "OK", "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store")
+                        ? _env.CreateWebResourceResponse(new MemoryStream(Base.Page()), 200, "OK", "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store")
                         : _env.CreateWebResourceResponse(null, 404, "Not Found", "");
                 };
                 c.NavigationStarting += (s, e) => { Uri u; if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out u) || u.Host != Hote) e.Cancel = true; };
@@ -117,6 +117,7 @@ namespace Bouee
                 Func<string, string> v = k => d.ContainsKey(k) && d[k] != null ? Convert.ToString(d[k]) : "";
                 n = Convert.ToInt32(d["n"]).ToString();
                 string quoi = v("quoi"), id = v("id"), p = v("p");
+                if (quoi == "pret") { Base.Prete(); Base.Chercher(); return; }
                 if (quoi == "ouvrir") rep = Lancer(id) ? "{\"ok\":true}" : Moteur.Echec("Windows n'a pas pu l'ouvrir.");
                 else if (quoi == "journal") { var f = Path.Combine(Program.Dossier, "journal.txt"); rep = Moteur.Json.Serialize(new { ok = true, dit = File.Exists(f) ? File.ReadAllText(f) : "" }); }
                 else if (quoi == "garder") { Garder(p); rep = "{\"ok\":true}"; }
@@ -131,7 +132,7 @@ namespace Bouee
         static void Garder(string json) { try { File.WriteAllText(Path.Combine(Program.Dossier, "remontees.json"), json); } catch { } }
 
         // ── ouvrir un endroit de Windows, un site ou un logiciel ──
-        static readonly HashSet<string> Permis = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "taskmgr.exe", "devmgmt.msc", "control.exe", "osk.exe", "calc.exe", "mspaint.exe", "notepad.exe", "cttune.exe", "winver.exe", "winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe", "joy.cpl", "rstrui.exe", "explorer.exe", "cleanmgr.exe" };
+        static readonly HashSet<string> Permis = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "taskmgr.exe", "devmgmt.msc", "control.exe", "osk.exe", "calc.exe", "mspaint.exe", "notepad.exe", "cttune.exe", "winver.exe", "winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe", "joy.cpl", "rstrui.exe", "explorer.exe", "cleanmgr.exe", "dfrgui.exe" };
         static bool Lancer(string u)
         {
             try

@@ -25,12 +25,12 @@ r("J'ouvre directement le bon outil.","Je vous l'ouvre.");
 r("${r.o.length?`<p class=\"aide\">Je peux le faire pour vous :</p>","${r.o.some(o=>FAIT.reg.has(r.t+'::'+o))?`<p class=\"aide\">Je peux le faire pour vous :</p>");
 r("r.o.map((o,i)=>`<button data-reg=\"${REG.indexOf(r)}\" data-o=\"${i}\">${esc(o)}</button>`)","r.o.map((o,i)=>FAIT.reg.has(r.t+'::'+o)?`<button data-reg=\"${REG.indexOf(r)}\" data-o=\"${i}\">${esc(o)}</button>`:'')");
 bout(" if(d.reg){"," if(d.ouvp){",` if(d.reg){const r=REG[+d.reg],o=d.o!=null?r.o[+d.o]:null,m=add(esc(o||'Ouvrir ce réglage'),'moi');noter(o?'Réglage fait':'Raccourci ouvert');
-  if(!o){const el=add((/^touches/.test(r.u)?'<p>Appuyez en même temps sur la touche Windows et sur le point.</p>':simul({n:r.n,u:r.u,f:r.f}))+'<div class="l"><button class="oui" data-a="themes">C\\'est bon, autre question</button><button data-lib="1">Je n\\'y arrive pas</button></div>','rep');voir(m);return parler(el)}
-  if(/emojis/.test(o))$('q').focus();const el=add('<p>Je le fais…</p>','rep');voir(m);return void faire('reg',r.t+'::'+o,{},el).then(z=>{el.innerHTML=\`<h2>\${z.ok?"C'est fait":z.refus?"Je n'ai rien changé":"Je n'ai pas réussi"}</h2><p>\${esc(z.dit||(z.ok?o+'. Regardez votre écran.':'Je vous montre le réglage : cliquez ci-dessous.'))}</p><div class="l">\${z.ok&&z.avant?'<button data-avant="1">Remettre comme avant</button>':''}<button data-reg="\${d.reg}">Ouvrir le réglage</button><button class="oui" data-a="themes">J'ai une autre question</button></div>\`;if(!z.ok&&!z.refus)bug('Réglage sans effet',o);parler(el)})}
- if(d.avant){const m=add(esc(x),'moi');voir(m);return void appel('avant').then(z=>{const el=add(\`<h2>\${esc(z.dit||'')}</h2><div class="l"><button data-lib="1">Chercher autrement</button><button class="oui" data-a="themes">J'ai une autre question</button></div>\`,'rep');parler(el)})}
+  if(!o){const el=add((/^touches/.test(r.u)?'<p>Appuyez en même temps sur la touche Windows et sur le point.</p>':simul({n:r.n,u:r.u,f:r.f}))+'<div class="l"><button class="oui" data-a="themes">C\\'est bon, autre question</button><button data-lib="1">Je n\\'y arrive pas</button></div>','rep');voir(m);return}
+  if(/emojis/.test(o))$('q').focus();const el=add('<p>Je le fais…</p>','rep');voir(m);return void faire('reg',r.t+'::'+o,{},el).then(z=>{el.innerHTML=\`<h2>\${z.ok?"C'est fait":z.refus?"Je n'ai rien changé":"Je n'ai pas réussi"}</h2><p>\${esc(z.dit||(z.ok?o+'. Regardez votre écran.':'Je vous montre le réglage : cliquez ci-dessous.'))}</p><div class="l">\${z.ok&&z.avant?'<button data-avant="1">Remettre comme avant</button>':''}<button data-reg="\${d.reg}">Ouvrir le réglage</button><button class="oui" data-a="themes">J'ai une autre question</button></div>\`;if(!z.ok&&!z.refus)bug('Réglage sans effet',o);})}
+ if(d.avant){const m=add(esc(x),'moi');voir(m);return void appel('avant').then(z=>{const el=add(\`<h2>\${esc(z.dit||'')}</h2><div class="l"><button data-lib="1">Chercher autrement</button><button class="oui" data-a="themes">J'ai une autre question</button></div>\`,'rep');})}
 `);
 // ordres directs
-bout(" if(d.ordre){"," if(d.pil)",` if(d.ordre){const m=add(esc(x),'moi');voir(m);if(d.ordre==='non')return void add("<p>D'accord, je ne fais rien.</p>",'rep');return void faire('ord',d.ordre,{},m).then(z=>parler(add(\`<p>\${esc(z.dit||"C'est fait.")}</p>\`,'rep')))}
+bout(" if(d.ordre){"," if(d.pil)",` if(d.ordre){const m=add(esc(x),'moi');voir(m);if(d.ordre==='non')return void add("<p>D'accord, je ne fais rien.</p>",'rep');return void faire('ord',d.ordre,{},m).then(z=>add(\`<p>\${esc(z.dit||"C'est fait.")}</p>\`,'rep'))}
 `);
 r("(f[1]==='Remettre le son'&&(PC.muet=0),`<p>${esc(f[1])} : c'est fait.</p><p class=\"aide\">Maquette : rien n'a changé sur votre ordinateur.</p>`)","(faire('ord',f[1]).then(z=>{const e=$('ord'+nOrd);if(e)e.textContent=z.dit||\"C'est fait.\"}),`<p id=\"ord${++nOrd}\">Je le fais…</p>`)");
 r("const ordre=q=>","let nOrd=0;const ordre=q=>");
@@ -50,7 +50,7 @@ bout("const reparer=async k=>","// OptiPC fait l'étape",`const reparer=async k=
  if(r.refus)return refuse(r,\`<button class="oui" data-v="go" data-k="\${k}">Réessayer</button><button data-v="guide" data-k="\${k}">Me guider</button>\`);
  (c.a||[]).forEach(a=>essayes.add(a));if(r.ok&&!r.vu&&id!=='jours')await lireSec(secDe(c),1);const reste=r.vu||id==='jours'?null:c.t(PC),ok=r.ok&&(id==='place'||!reste||reste.id!==id);
  if(!ok){essai(x.t,0);echecs++;noter('Réparation sans effet');bug('Réparation sans effet',x.t);return echoue(k,(r.dit&&!r.ok?r.dit+' ':"J'ai revérifié : le souci est toujours là. ")+'Je peux passer à une autre solution.')}
- essai(x.t,1);if(id==='jours'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return parler(f)}
+ essai(x.t,1);if(id==='jours'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}
  if(reste&&reste.id!==id){const el=add(\`<p>C'est réparé. Il reste encore ceci :</p>\${carteSouci({c,x:reste})}\`,'rep');voir(el);return}
  ({impr:['file'],son:['son'],place:['place'],navig:['navig'],web:['net'],heure:['heure']}[k]||[]).forEach(a=>essayes.add(a));
  noter('Réparé automatiquement');fini("C'est fait",r.dit||((k==='impr'||c.g==='imp')?'Imprimez une seule page pour essayer.':k==='son'||c.g==='son'?'Lancez une vidéo pour essayer.':c.g==='word'?'Ouvrez Word pour essayer.':c.g==='mail'?'Regardez si vos mails arrivent et partent.':"J'ai vérifié : ce souci est réglé."),k)};
@@ -62,18 +62,19 @@ const lot=async g=>{const L=controlerG(g),bons=()=>{const v=[];for(const c of L)
  if(refus){li.querySelectorAll('li:not(.ok):not(.ko) b').forEach(b=>b.textContent='Pas fait');return refuse(refus,\`<button class="oui" data-v="lot"\${g?\` data-g="\${g}"\`:''}>Réessayer</button>\`)}
  noter(rates?'Réparé en partie':'Réparé automatiquement');
  const reste=bons().filter(z=>!dos.essais.some(e=>e.t===z.x.t));dos.reste=reste.map(z=>z.x.t);garderD();
- const el=add(\`\${htmlR(dos)}\${dits.length?\`<ul>\${[...new Set(dits)].map(t=>\`<li>\${esc(t)}</li>\`).join('')}</ul>\`:''}\${reste.length?\`<p>Il reste \${reste.length>1?'ces points':'ce point'}. J'ai besoin de vous.</p>\${reste.map(carteSouci).join('')}\`:''}<p class="pas">\${g?'Essayez. Est-ce que cela marche maintenant ?':'Est-ce que tout va bien maintenant ?'}</p><div class="l"><button class="oui" data-v="bon">Oui, ça marche</button><button data-v="rate" data-k="\${g||suite?'act':'libre'}">\${g?"Rien n'a changé":"J'ai encore un souci"}</button></div>\`,'rep');voir(el);parler(el)};
+ const el=add(\`\${htmlR(dos)}\${dits.length?\`<ul>\${[...new Set(dits)].map(t=>\`<li>\${esc(t)}</li>\`).join('')}</ul>\`:''}\${reste.length?\`<p>Il reste \${reste.length>1?'ces points':'ce point'}. J'ai besoin de vous.</p>\${reste.map(carteSouci).join('')}\`:''}<p class="pas">\${g?'Essayez. Est-ce que cela marche maintenant ?':'Est-ce que tout va bien maintenant ?'}</p><div class="l"><button class="oui" data-v="bon">Oui, ça marche</button><button data-v="rate" data-k="\${g||suite?'act':'libre'}">\${g?"Rien n'a changé":"J'ai encore un souci"}</button></div>\`,'rep');voir(el);};
 `);
 bout("const faireAct=async()=>","const dejaFait=",`const faireAct=async()=>{const{a}=enAct,ouv=a.url?[a.url,a.f()]:OUVRE[a.k]&&OUVRE[a.k]();let r;
- if(ouv){r=await appel('ouvrir',ouv[0]);r.dit=r.ok?ouv[1]:"Je n'ai pas réussi à l'ouvrir."}else r=await deroule('Réparation en cours',a.e,'act',a.app?'pil':a.fait||a.k,a.app?{g:a.app.g}:{g:domaine||'ecran'});
+ if(ouv){r=await appel('ouvrir',ouv[0]);r.dit=r.ok?ouv[1]:"Je n'ai pas réussi à l'ouvrir."}else if(a.multi)r=await enSuite(a);else r=await deroule('Réparation en cours',a.e,'act',a.app?'pil':a.fait||a.k,a.app?{g:a.app.g}:{g:domaine||'ecran'});
  if(r.refus)return refuse(r,'<button class="oui" data-v="act">Réessayer</button><button data-v="main">Je préfère le faire moi-même</button>');
  essayes.add(a.k);for(const s in lus)lus[s].h=0;essai(a.t,r.ok?1:0);if(!r.ok){echecs++;noter('Réparation sans effet');bug('Réparation sans effet',a.t);return echoue('act',r.dit||"Je n'ai pas réussi.")}
- noter('Réparé automatiquement');if(a.k==='redem'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return parler(f)}fini("C'est fait",r.dit||'Essayez maintenant.','act',a.o)};
+ noter('Réparé automatiquement');if(a.k==='redem'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}fini("C'est fait",r.dit||'Essayez maintenant.','act',a.o)};
 `);
 r("s.r.v||'D\\'accord, réparer'","s.r.v||(s.id==='jours'?'C\\'est enregistré, redémarrer':'D\\'accord, réparer')");
 // outils officiels : on ouvre la page ou l'outil de Windows
 bout("const outilDe=(g,p)=>","// ===== qui parle",`const outilDe=(g,p)=>{const m=g==='imp'&&p.impr&&oImp[p.impr.m]&&MARP[p.impr.m],b={k:'outil',outil:1,v:"Oui, l'ouvrir",m:'Non, continuer',e:[]};
  if(m)return{...b,url:m.u,t:'Essayer la page de la marque',b:\`J'ouvre la page d'aide officielle de \${m.t}. Tapez votre modèle, \${p.impr.n}, puis choisissez l'outil de diagnostic ou de réparation.\`,f:()=>'La page est ouverte. Téléchargez l\\'outil proposé et suivez ses étapes.'};
+ if(g==='mail'&&p.mailapp!=='oc')return null;
  if(g==='word'||g==='mail')return{...b,fait:'officeplus',t:'Réparer Office en profondeur',b:"Je lance la réparation complète de Microsoft. Elle remet Word, Excel et Outlook à neuf. Il faut Internet et environ 30 minutes. Vos documents et vos mails restent là. Fermez-les d'abord.",v:'Oui, réparer',e:["Je répare Office en entier"]};
  if(oWin[g])return{...b,url:'ms-settings:troubleshoot',t:"Essayer l'outil de Microsoft",b:\`J'ouvre l'outil de dépannage de Windows. Choisissez \${oWin[g]} dans la liste.\`,f:()=>"L'outil est ouvert. Suivez ce qu'il affiche."};
  return null};
@@ -84,10 +85,20 @@ bout(" if(d.ext){","if(d.s){vjeton++;return suivre"," if(d.ext){const m=add(esc(
 s=s.replace(/OPTI=\[[^\]]*\]/,"OPTI=['force']");
 // pour l'équipe : tout copier d'un coup
 r('<button data-app="journal">Voir le journal complet</button>','<button data-app="journal">Voir le journal complet</button><button data-app="copie">Tout copier pour SecureeTech</button>');
-r("if(d.app==='journal')return journal();","if(d.app==='journal')return journal();if(d.app==='copie')return void appel('journal').then(z=>navigator.clipboard.writeText(JSON.stringify({pc:PC,bugs,appris,stats,dossiers:dossiers.slice(0,10)},null,1)+'\\n\\n'+(z.dit||''))).then(()=>b.textContent='Copié',()=>b.textContent='Copie impossible');");
+r("if(d.app==='journal')return journal();","if(d.app==='journal')return journal();if(d.app==='copie')return void appel('journal').then(z=>navigator.clipboard.writeText((JSON.stringify({pc:PC,bugs,appris,stats,dossiers:dossiers.slice(0,10)},null,1)+'\\n\\n'+(z.dit||'')).replace(/[\\w.+-]+@[\\w-]+\\.\\w+/g,'[mail]')).then(()=>b.textContent='Copié',()=>b.textContent='Copie impossible');");
 r("${d.pts} points vérifiés, ${d.bons} bons.","${d.pts} point${d.pts>1?'s':''} vérifié${d.pts>1?'s':''}, ${d.bons} bon${d.bons>1?'s':''}.");
 r("Lancer l'analyse OptiPC","Lancer l'analyse antivirus");
+// outils nommés par le client, matériel et achat
+r("const bt=repBouton(q);if(bt){bulle=q;return bt.click()}","const bt=repBouton(q);if(bt){bulle=q;return bt.click()}\n if(MAT.test(p)&&!ECHEC.test(p)){const m=add(esc(q),'moi');return conseilMat(m)}\n {const k=outilDem(q);if(k&&!encours)return lancerOutil(k,q)}");
+r("if(d.v==='lot')return lot(d.g);","if(d.v==='lot')return lot(d.g);\n if(d.v==='mat')return conseilMat(m);\n if(d.v==='achat'){neuf();pas=null;D.tous();dire(D.lire('acheter un ordinateur'));return voir(m)}");
+// base des réponses : celle du serveur si elle est plus récente, sinon celle du logiciel
+{const i=s.indexOf('const F=['),j=s.indexOf('];\n',i)+1,F=s.slice(i+8,j);s=s.slice(0,i)+'const F=BASE?BASE.F:'+F+s.slice(j);
+ const a=s.indexOf('const Q={'),b=s.indexOf('};',a)+1,Q=s.slice(a+8,b);s=s.slice(0,a)+'const Q=BASE?BASE.Q:'+Q+s.slice(b);
+ const c=s.indexOf('const PIDX=['),e=s.indexOf('];\n',c)+1,P=s.slice(c+11,e);s=s.slice(0,c)+'const PIDX=BASE?BASE.PIDX:'+P+s.slice(e);
+ const V=+(process.env.BASEV||new Date().toISOString().replace(/\D/g,'').slice(0,12)),B={v:V,min:1,F:JSON.parse(F),Q:JSON.parse(Q),PIDX:JSON.parse(P)};fs.writeFileSync(D+'base.json',JSON.stringify(B));fs.writeFileSync(D+'base.version',String(V));
+ r('<script>\n{\n','<script>/*BASE-EN-LIGNE*/</script>\n<script>\n{\nconst BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>'+V+'&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;\n')}
 // contrôles supprimés de la démo
 s=s.replace(/PCS\.soucis\.hist=[^\n]*?choisirPC\('soucis'\);/,'');
 s=s.replace(/Dans la maquette, l'ordinateur est fictif[^\n]*/,'').replace(' (remplace le PC fictif de la maquette)','');if(/maquette/i.test(s))throw Error('reste maquette');
+r('</body></html>',"<script>chrome.webview.postMessage({n:0,quoi:'pret',id:'',p:'',adm:''})</script></body></html>");
 fs.writeFileSync(D+'index.html',s);console.log('fenêtre :',Math.round(s.length/1024),'Ko');
