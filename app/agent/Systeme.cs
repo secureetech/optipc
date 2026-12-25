@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace Bouee
+namespace AgentVirtuel
 {
     /// <summary>Le son de Windows : volume, sorties, volume de chaque logiciel.</summary>
     public static class Son
@@ -106,6 +106,12 @@ namespace Bouee
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, string l, int f, int t, out IntPtr r);
         [DllImport("dnsapi.dll")] static extern int DnsFlushResolverCache();
 
+        /// <summary>Vrai seulement dans la version compilée pour les essais (-p:Essai=true), jamais dans celle des clients.</summary>
+#if ESSAI
+        public static bool Essai { get { return true; } }
+#else
+        public static bool Essai { get { return false; } }
+#endif
         public static bool AideClavier()
         {
             var s = new Drapeaux { taille = 8 }; SystemParametersInfo(0x3A, 8, ref s, 0);

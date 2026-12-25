@@ -5,7 +5,7 @@ using System.Management.Automation.Runspaces;
 using System.Text;
 using System.Web.Script.Serialization;
 
-namespace Bouee
+namespace AgentVirtuel
 {
     /// <summary>Exécute les contrôles et les réparations (moteur/*.ps1) à l'intérieur du logiciel, sans fenêtre PowerShell.</summary>
     internal sealed class Moteur : IDisposable
@@ -20,7 +20,7 @@ namespace Bouee
             _admin = admin;
             // Les modules de Windows (imprimantes, réseau) refusent de se charger sans cela sur un PC grand public. Ne vaut que pour ce programme.
             Environment.SetEnvironmentVariable("PSExecutionPolicyPreference", "RemoteSigned");
-            _source = string.Join("\r\n", new[] { "outils.ps1", "lire.ps1", "faire.ps1", "reglages.ps1" }.Select(n => Encoding.UTF8.GetString(Program.Ressource("moteur/" + n)).TrimStart('\uFEFF')));
+            _source = string.Join("\r\n", new[] { "outils.ps1", "licence.ps1", "lire.ps1", "faire.ps1", "reglages.ps1" }.Select(n => Encoding.UTF8.GetString(Program.Ressource("moteur/" + n)).TrimStart('\uFEFF')));
             _pool = RunspaceFactory.CreateRunspacePool(1, 4);
             _pool.Open();
         }
@@ -33,7 +33,7 @@ namespace Bouee
                 using (var ps = PowerShell.Create())
                 {
                     ps.RunspacePool = _pool;
-                    ps.AddScript("param($src,$adm,$quoi,$id,$p)\n$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$WarningPreference='SilentlyContinue'\nif(-not (Get-Command Appel-Bouee -EA SilentlyContinue)){ . ([scriptblock]::Create($src)) }\n$global:ADM=$adm\nAppel-Bouee $quoi $id $p | ConvertTo-Json -Depth 8 -Compress")
+                    ps.AddScript("param($src,$adm,$quoi,$id,$p)\n$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$WarningPreference='SilentlyContinue'\nif(-not (Get-Command Appel-Agent -EA SilentlyContinue)){ . ([scriptblock]::Create($src)) }\n$global:ADM=$adm\nAppel-Agent $quoi $id $p | ConvertTo-Json -Depth 8 -Compress")
                       .AddArgument(_source).AddArgument(_admin).AddArgument(quoi).AddArgument(id ?? "").AddArgument(p ?? "");
                     var r = ps.Invoke().LastOrDefault(o => o != null);
                     foreach (var e in ps.Streams.Error) Program.Noter(quoi + " " + id + " : " + e + " ligne " + (e.InvocationInfo == null ? 0 : e.InvocationInfo.ScriptLineNumber));

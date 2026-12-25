@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-namespace Bouee
+namespace AgentVirtuel
 {
     /// <summary>
     /// Réparations qui demandent les droits administrateur. Windows pose sa question une seule fois par session ;
@@ -47,10 +47,10 @@ namespace Bouee
 
         string Lancer()
         {
-            var nom = "BoueeDeSecours_" + Guid.NewGuid().ToString("N");
+            var nom = "AgentVirtuel_" + Guid.NewGuid().ToString("N");
             _tuyau = new NamedPipeServerStream(nom, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
             Process pr;
-            try { pr = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "-aide " + nom) { UseShellExecute = true, Verb = "runas" }); }
+            try { pr = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "-aide " + nom + " " + Convert.ToBase64String(Encoding.UTF8.GetBytes(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)))) { UseShellExecute = true, Verb = "runas" }); }
             catch (System.ComponentModel.Win32Exception)
             {
                 Fermer();
@@ -77,7 +77,7 @@ namespace Bouee
                 using (var t = new NamedPipeClientStream(".", nom, PipeDirection.InOut))
                 {
                     t.Connect(15000);
-                    // On n'obéit qu'à une fenêtre Bouée de secours : le même fichier que celui-ci.
+                    // On n'obéit qu'à une fenêtre Agent virtuel SecureeTech : le même fichier que celui-ci.
                     uint s;
                     if (!GetNamedPipeServerProcessId(t.SafePipeHandle.DangerousGetHandle(), out s)) return;
                     using (var pr = Process.GetProcessById((int)s))

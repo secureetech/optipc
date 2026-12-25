@@ -50,7 +50,7 @@ net = {
     if($r.web){ $r.box=1 } elseif(-not $z){ $r.box=0 } else { $p=New-Object Net.NetworkInformation.Ping; $r.box=0; foreach($k in 1..2){ try{ if([string]$p.Send($z.box,1500).Status -eq 'Success'){ $r.box=1 } }catch{} }; if(-not $r.box -and ((Tcp $z.box 80) -or (Tcp $z.box 443))){ $r.box=1 } }
     if($r.web){
         $s=(Executer 'netsh.exe' 'wlan show interfaces' 10).txt; if(-not $cable -and $s -match ':\s*(\d{1,3})\s*%'){ $vu+='n_sig'; if([int]$Matches[1] -lt 35){ $ko+='n_sig'; $txt.n_sig=@{t='Le Wi-Fi est très faible';d="Sa force est de $($Matches[1]) %. L'ordinateur est trop loin de la box, ou un mur les sépare."} } }
-        $vu+='n_dns'; [Bouee.Win]::ViderDns(); $m=[Diagnostics.Stopwatch]::StartNew(); $f=0; foreach($h in 'www.service-public.fr','www.wikipedia.org','www.google.fr'){ try{ [void][Net.Dns]::GetHostAddresses($h) }catch{ $f++ } }; if($f -or $m.ElapsedMilliseconds -gt 4500){ $ko+='n_dns' }
+        $vu+='n_dns'; [AgentVirtuel.Win]::ViderDns(); $m=[Diagnostics.Stopwatch]::StartNew(); $f=0; foreach($h in 'www.service-public.fr','www.wikipedia.org','www.google.fr'){ try{ [void][Net.Dns]::GetHostAddresses($h) }catch{ $f++ } }; if($f -or $m.ElapsedMilliseconds -gt 4500){ $ko+='n_dns' }
     }
     $k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'; $vu+='n_proxy'
     if((Reg-Lire $k 'ProxyEnable') -eq 1 -and (-not $r.web -or [string](Reg-Lire $k 'ProxyServer') -match '127\.0\.0\.1|localhost')){ $ko+='n_proxy' }
@@ -61,7 +61,7 @@ son = {
     $r=@{muet=0;sortie=''}; $vu=@('s_serv'); $ko=@()
     if(@('Audiosrv','AudioEndpointBuilder'|Where-Object{ (Get-Service $_).Status -ne 'Running' }).Count){ $ko+='s_serv' }
     $vu+='s_pil'; if(@(Appareil-Casse @('MEDIA','AudioEndpoint')).Count){ $ko+='s_pil' }
-    try{ if([Bouee.Son]::Existe(0)){ $vu+='s_muet','s_sort','s_app'; $r.sortie=[Bouee.Son]::NomDefaut(0); $r.muet=[int]([Bouee.Son]::Muet(0) -or [Bouee.Son]::Volume(0) -lt 4); if([Bouee.Son]::LogicielsCoupes($false)){ $ko+='s_app' } } elseif($ko -notcontains 's_serv' -and $ko -notcontains 's_pil'){ $ko+='s_pil' } }catch{}
+    try{ if([AgentVirtuel.Son]::Existe(0)){ $vu+='s_muet','s_sort','s_app'; $r.sortie=[AgentVirtuel.Son]::NomDefaut(0); $r.muet=[int]([AgentVirtuel.Son]::Muet(0) -or [AgentVirtuel.Son]::Volume(0) -lt 4); if([AgentVirtuel.Son]::LogicielsCoupes($false)){ $ko+='s_app' } } elseif($ko -notcontains 's_serv' -and $ko -notcontains 's_pil'){ $ko+='s_pil' } }catch{}
     $r.vu=$vu; $r.ko=$ko; $r
 }
 maj = {
@@ -89,7 +89,7 @@ word = {
     if(-not $w -and -not (Reg-Lire $c2 'ProductReleaseIds')){ return @{vu=$vu;ko=@('w_inst');office=1} }
     $vu+='office','w_compl','w_norm','w_fich','w_recup'
     $p=@(Bureau-Parti|Where-Object{ [string]$_.Properties[0].Value -match '^(winword|excel)\.exe$' })
-    $m=@(Modules-Word); if($p.Count -ge 2){ if($m.Count){ $ko+='w_compl'; $txt.w_compl=@{t='Un module ajouté peut bloquer Word';d="Word ou Excel ont planté $($p.Count) fois. Module$(if($m.Count -gt 1){'s'}) : $((@($m)|ForEach-Object{$_.nom}) -join ', ')."} } elseif(@($p|Where-Object{ [string]$_.Properties[0].Value -match 'winword' }).Count -and (Test-Path "$env:APPDATA\Microsoft\Templates\Normal.dotm") -and -not (Test-Path "$env:APPDATA\Microsoft\Templates\Normal.bouee")){ $ko+='w_norm'; $txt.w_norm=@{t='Word plante souvent';d="$($p.Count) arrêts en deux semaines. Son modèle est la cause la plus fréquente."} } else { $ko+='w_fich'; $txt.w_fich=@{t='Word ou Excel plantent souvent';d="$($p.Count) arrêts en deux semaines."} } }
+    $m=@(Modules-Word); if($p.Count -ge 2){ if($m.Count){ $ko+='w_compl'; $txt.w_compl=@{t='Un module ajouté peut bloquer Word';d="Word ou Excel ont planté $($p.Count) fois. Module$(if($m.Count -gt 1){'s'}) : $((@($m)|ForEach-Object{$_.nom}) -join ', ')."} } elseif(@($p|Where-Object{ [string]$_.Properties[0].Value -match 'winword' }).Count -and (Test-Path "$env:APPDATA\Microsoft\Templates\Normal.dotm") -and -not (Test-Path "$env:APPDATA\Microsoft\Templates\Normal.agent")){ $ko+='w_norm'; $txt.w_norm=@{t='Word plante souvent';d="$($p.Count) arrêts en deux semaines. Son modèle est la cause la plus fréquente."} } else { $ko+='w_fich'; $txt.w_fich=@{t='Word ou Excel plantent souvent';d="$($p.Count) arrêts en deux semaines."} } }
     $u=@(Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Office\UnsavedFiles" -File -EA SilentlyContinue|Where-Object{ $_.LastWriteTime -gt (Get-Date).AddDays(-14) -and $_.Extension -in '.asd','.xlsb','.docx' }); if($u.Count){ $ko+='w_recup' }
     @{vu=$vu;ko=$ko;txt=$txt;office=1}
 }
@@ -135,13 +135,13 @@ app = {
     if(@(Appareils @('Display')|Where-Object{ $_.FriendlyName -match 'Microsoft Basic|de base Microsoft' }).Count){ $ko+='e_pil'; $txt.e_pil=@{t="Le vrai logiciel de l'écran n'est pas installé";d='Windows utilise un affichage de secours.'} }
     $b=Radio-Etat 'Bluetooth'; if($b){ $vu+='blue','b_pil'; if($b -ne 'On'){ $r.blue=0; $txt.blue=@{t='Le Bluetooth est éteint';d='Un casque ou une souris sans fil ne peut pas se relier.'} } }; if(@(Appareil-Casse @('Bluetooth')).Count){ $ko+='b_pil'; if($vu -notcontains 'b_pil'){ $vu+='b_pil' } }
     $k=@((Reg-Lire 'HKCU:\Keyboard Layout\Preload' '1')); $vu+='c_lang','c_aide'; if("$k" -match '0409$' -and (Get-Culture).TwoLetterISOLanguageName -eq 'fr'){ $ko+='c_lang' }
-    if([Bouee.Win]::AideClavier()){ $ko+='c_aide' }
-    if(-not (Portable)){ $vu+='c_num'; if(-not [Bouee.Win]::Verrou(0x90)){ $ko+='c_num' } }
+    if([AgentVirtuel.Win]::AideClavier()){ $ko+='c_aide' }
+    if(-not (Portable)){ $vu+='c_num'; if(-not [AgentVirtuel.Win]::Verrou(0x90)){ $ko+='c_num' } }
     foreach($x in @(@('microphone','a_aut'),@('webcam','cam'))){ $t='SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\'+$x[0]; $non=@("HKLM:\$t","HKCU:\$t","HKCU:\$t\NonPackaged"|Where-Object{ (Reg-Lire $_ 'Value') -eq 'Deny' }).Count; if($x[1] -eq 'a_aut'){ $vu+='a_aut'; if($non){ $ko+='a_aut' } } elseif($vu -contains 'cam' -and $non){ $r.cam=0; $txt.cam=@{t='Windows bloque la caméra';d='Les autres ne vous voient pas pendant les appels.'} } }
     if($vu -contains 'cam'){ $q=@(Get-ChildItem 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam' -Recurse -EA SilentlyContinue|Where-Object{ (Reg-Lire $_.PSPath 'LastUsedTimeStart') -and (Reg-Lire $_.PSPath 'LastUsedTimeStop') -eq 0 })[0]; $vu+='a_cam'; if($q){ $ko+='a_cam'; $txt.a_cam=@{t='Un logiciel se sert de la caméra en ce moment';d=(($q.PSChildName -split '#')[-1] -replace '_.*$','')} } }
     $vu+='e_loupe','e_cont'; if(Get-Process Magnify -EA SilentlyContinue){ $ko+='e_loupe' }
-    if([Bouee.Win]::ContrasteActif() -or (Reg-Lire 'HKCU:\Software\Microsoft\ColorFiltering' 'Active') -eq 1){ $ko+='e_cont' }
-    $n=Ecran-Natif; if($n){ $vu+='e_taille'; $a=[Bouee.Win]::Ecran(); if([math]::Max($a[0],$a[1]) -lt 0.95*[math]::Max($n[0],$n[1])){ $ko+='e_taille'; $txt.e_taille=@{t="L'affichage n'est pas à la bonne taille";d="Il est réglé sur $($a[0]) × $($a[1]). Votre écran est fait pour $($n[0]) × $($n[1])."} } }
+    if([AgentVirtuel.Win]::ContrasteActif() -or (Reg-Lire 'HKCU:\Software\Microsoft\ColorFiltering' 'Active') -eq 1){ $ko+='e_cont' }
+    $n=Ecran-Natif; if($n){ $vu+='e_taille'; $a=[AgentVirtuel.Win]::Ecran(); if([math]::Max($a[0],$a[1]) -lt 0.95*[math]::Max($n[0],$n[1])){ $ko+='e_taille'; $txt.e_taille=@{t="L'affichage n'est pas à la bonne taille";d="Il est réglé sur $($a[0]) × $($a[1]). Votre écran est fait pour $($n[0]) × $($n[1])."} } }
     $bt=@(Get-CimInstance Win32_Battery -EA SilentlyContinue)[0]; if($bt -and $bt.BatteryStatus -in 2,3,6,7,8,9){ $vu+='batt' }
     $r.vu=$vu; $r.ko=$ko; $r.txt=$txt; $r
 }

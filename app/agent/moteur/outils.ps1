@@ -1,5 +1,5 @@
-# ===== Bouée de secours : outils communs. PowerShell 5.1, exécuté dans le logiciel.
-$global:DOS = Join-Path $env:LOCALAPPDATA 'BoueeDeSecours'
+# ===== Agent virtuel SecureeTech : outils communs. PowerShell 5.1, exécuté dans le logiciel.
+$global:DOS = Join-Path $env:LOCALAPPDATA 'AgentVirtuel'
 function Rep($ok,[string]$dit=''){ @{ok=[bool]$ok;dit=$dit} }
 function Reg-Lire($p,$n){ try{ (Get-ItemProperty -LiteralPath $p -Name $n -EA Stop).$n }catch{ $null } }
 # Écrit une valeur et garde l'ancienne, pour pouvoir remettre comme avant.
@@ -147,11 +147,15 @@ function Nav-Fautifs {
 }
 function Bureau-Parti { @(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';Id=1000;StartTime=(Get-Date).AddDays(-14)} -MaxEvents 300 -EA SilentlyContinue) }
 # ── point d'entrée : Lire un domaine, ou Faire une réparation connue ──
-function Appel-Bouee([string]$quoi,[string]$id,[string]$p){
+function Appel-Agent([string]$quoi,[string]$id,[string]$p){
     $o = $null; if($p){ try{ $o = $p | ConvertFrom-Json }catch{} }
     if($quoi -eq 'lire'){ if($global:LIRE.ContainsKey($id)){ return & $global:LIRE[$id] $o } ; return @{vu=@();ko=@()} }
     if($quoi -eq 'liste'){ return @{rep=@($global:REP.Keys);act=@($global:ACT.Keys);reg=@($global:REGL.Keys);ord=@($global:ORD.Keys);suite=@('SecureeTech PDF','SecureeTech Recovery','OptiPC'|Where-Object{ $n=$_; @($env:ProgramData,$env:APPDATA|ForEach-Object{ Get-ChildItem "$_\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "$n*.lnk" -EA SilentlyContinue }).Count })} }
     if($quoi -eq 'avant'){ return Remettre-Avant }
+    if($quoi -eq 'licence'){ if($id -eq 'activer'){ return Licence-Activer ([string]$o.cle) }; if($id -eq 'prix'){ return Prix-Agent }; return Licence-Renouveler }
+    if($quoi -eq 'bug'){ return Envoyer '/v1/bug' $o }
+    if($quoi -eq 'remontees'){ return Envoyer '/v1/agent/remontees' $o }
+    if($quoi -in 'rep','act' -and $id -notin $global:LIBRES -and -not (Licence-Etat).pro){ return @{ok=$false;premium=$true} }
     $t = @{rep=$global:REP;act=$global:ACT;reg=$global:REGL;ord=$global:ORD}[$quoi]
     if(-not $t -or -not $t.ContainsKey($id)){ return Rep $false "Je ne sais pas encore faire cela tout seul." }
     $e = $t[$id]
@@ -167,5 +171,5 @@ function Appel-Bouee([string]$quoi,[string]$id,[string]$p){
 function Remettre-Avant {
     $f = "$($global:DOS)\avant.json"; if(-not (Test-Path $f)){ return Rep $false "Il n'y a rien à remettre." }
     foreach($x in @((Get-Content $f -Raw | ConvertFrom-Json).l)){ if($x.v -eq $null){ Remove-ItemProperty -LiteralPath $x.p -Name $x.n -Force -EA SilentlyContinue } else { New-ItemProperty -LiteralPath $x.p -Name $x.n -Value $x.v -PropertyType $x.t -Force | Out-Null } }
-    Remove-Item $f -Force; [Bouee.Win]::Prevenir('ImmersiveColorSet'); Rep $true "C'est remis comme avant."
+    Remove-Item $f -Force; [AgentVirtuel.Win]::Prevenir('ImmersiveColorSet'); Rep $true "C'est remis comme avant."
 }

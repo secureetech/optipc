@@ -5,7 +5,7 @@ using System.Net;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Bouee
+namespace AgentVirtuel
 {
     /// <summary>
     /// Les réponses et les questions viennent du serveur quand elles sont plus récentes que celles du logiciel.
@@ -13,7 +13,7 @@ namespace Bouee
     /// </summary>
     internal static class Base
     {
-        const string Adresse = "https://api.secureetech.com/v1/bouee/base";
+        const string Adresse = "https://api.secureetech.com/v1/agent/base";
         const int Format = 1;
         static readonly string Fichier = Path.Combine(Program.Dossier, "base.json"), Essai = Path.Combine(Program.Dossier, "base.essai");
 
@@ -44,7 +44,7 @@ namespace Bouee
                     var actuel = Interne();
                     if (File.Exists(Fichier)) actuel = Math.Max(actuel, Version(File.ReadAllText(Fichier)));
                     var q = (HttpWebRequest)WebRequest.Create(Adresse + "?v=" + actuel);
-                    q.Timeout = 20000; q.AllowAutoRedirect = false; q.AutomaticDecompression = DecompressionMethods.GZip; q.UserAgent = "BoueeDeSecours";
+                    q.Timeout = 20000; q.AllowAutoRedirect = false; q.AutomaticDecompression = DecompressionMethods.GZip; q.UserAgent = "AgentVirtuel";
                     using (var r = (HttpWebResponse)q.GetResponse())
                     {
                         if (r.StatusCode != HttpStatusCode.OK) return;

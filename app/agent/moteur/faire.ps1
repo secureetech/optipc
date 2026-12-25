@@ -19,7 +19,7 @@ function Imp-Remettre($i){
 }
 # Pilotes officiels proposés par Windows Update pour une famille d'appareils
 function Pilotes-Chercher([string]$classe,[string]$nom){
-    $se=New-Object -ComObject Microsoft.Update.Session; $se.ClientApplicationID='BoueeDeSecours'
+    $se=New-Object -ComObject Microsoft.Update.Session; $se.ClientApplicationID='AgentVirtuel'
     $l=@($se.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver' and IsHidden=0").Updates | Where-Object { -not $classe -or [string]$_.DriverClass -match $classe -or ($nom -and [string]$_.DriverModel -eq $nom) })
     ,@($se,$l)
 }
@@ -67,7 +67,7 @@ function Nav-Couper {
     $n=0; $s=New-Object Web.Script.Serialization.JavaScriptSerializer; $s.MaxJsonLength=[int]::MaxValue; $s.RecursionLimit=500
     foreach($nv in $global:NAVS){ foreach($pr in (Nav-Profils $nv)){ $f=Join-Path $pr.FullName 'Preferences'; if(-not (Test-Path $f)){ continue }; $o=Nav-Lire $f; $l=Nav-Notifs $o; if(-not $l){ continue }; $m=0
         foreach($k in @($l.Keys)){ if([int]$l[$k]['setting'] -eq 1 -and $k -notmatch $global:NOTIFOK){ $l[$k]['setting']=2; $m++ } }
-        if($m){ Copy-Item -LiteralPath $f "$f.bouee" -Force; [IO.File]::WriteAllText($f,$s.Serialize($o),(New-Object Text.UTF8Encoding $false)); $n+=$m } } }
+        if($m){ Copy-Item -LiteralPath $f "$f.agent" -Force; [IO.File]::WriteAllText($f,$s.Serialize($o),(New-Object Text.UTF8Encoding $false)); $n+=$m } } }
     Rep $true $(if($n){"$n site$(if($n -gt 1){'s'}) ne peu$(if($n -gt 1){'vent'}else{'t'}) plus afficher de messages. Rouvrez votre navigateur et essayez."}else{"Aucun site n'affichait de messages."})
 }
 $global:INUTILES='^(Teams|com\.squirrel\.|Spotify|Discord|Skype|Steam|EpicGamesLauncher|iTunesHelper|CCleaner|Opera|GoogleChromeAutoLaunch|MicrosoftEdgeAutoLaunch|Adobe.*(ARM|Updater|GC)|AdobeAAMUpdater|SunJavaUpdateSched|uTorrent|BitTorrent|WhatsApp|Zoom|Viber|Telegram|Amazon Music|Battle\.net|RiotClient|Overwolf|CyberLink|PowerDVD|QuickTime)'
@@ -78,7 +78,7 @@ function Heure-Remettre { try{ Service-Relancer 'w32time' 'Manual'|Out-Null; [vo
 function Explorateur-Relancer { Get-Process StartMenuExperienceHost,ShellExperienceHost,SearchHost -EA SilentlyContinue|Stop-Process -Force -EA SilentlyContinue; Get-Process explorer -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 3; if(-not (Get-Process explorer -EA SilentlyContinue)){ Start-Process explorer.exe; Start-Sleep 2 }; [bool](Get-Process explorer -EA SilentlyContinue) }
 function Autoriser([string]$quoi,[string]$v){ foreach($k in "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$quoi","HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$quoi\NonPackaged"){ Reg-Mettre $k 'Value' $v 'String' } }
 function Autoriser-Tous { foreach($q in 'microphone','webcam'){ Set-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$q" Value 'Allow' } }
-function Haut-Parleurs { $l=@([Bouee.Son]::Liste(0)); $h=@($l|Where-Object{ $_ -match '\|.*(Haut-parleur|Speaker)' })[0]; if($h){ [Bouee.Son]::Choisir(($h -split '\|')[0]) } }
+function Haut-Parleurs { $l=@([AgentVirtuel.Son]::Liste(0)); $h=@($l|Where-Object{ $_ -match '\|.*(Haut-parleur|Speaker)' })[0]; if($h){ [AgentVirtuel.Son]::Choisir(($h -split '\|')[0]) } }
 function Petit-Son { $f="$env:windir\Media\Windows Ding.wav"; if(Test-Path $f){ (New-Object Media.SoundPlayer $f).PlaySync() } else { [Media.SystemSounds]::Asterisk.Play() } }
 function Son-Neuf { [void](Service-Relancer 'AudioEndpointBuilder'); $ok=Service-Relancer 'Audiosrv'; foreach($d in @(Appareil-Casse @('MEDIA'))){ [void](Appareil-Neuf $d) }; Rep $ok 'Le son de Windows est relancé.' }
 function Disque-Libre { [int]((Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'").FreeSpace/1GB) }
@@ -89,7 +89,7 @@ function Tb-Fermer { foreach($x in @(Get-Process thunderbird -EA SilentlyContinu
 # Change des réglages de Thunderbird : fermé, et avec une copie de sauvegarde.
 function Tb-Ecrire($v){
     if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }
-    $f=Join-Path (Tb-Profil) 'prefs.js'; Copy-Item -LiteralPath $f "$f.bouee" -Force; $t=[IO.File]::ReadAllText($f).TrimEnd()+"`n"
+    $f=Join-Path (Tb-Profil) 'prefs.js'; Copy-Item -LiteralPath $f "$f.agent" -Force; $t=[IO.File]::ReadAllText($f).TrimEnd()+"`n"
     foreach($k in $v.Keys){ $x=$v[$k]; $w=if($x -is [string]){ '"'+$x+'"' }else{ ([string]$x).ToLower() }; $l="user_pref(`"$k`", $w);"; $re='(?m)^user_pref\("'+[regex]::Escape($k)+'",.*\);\r?$'; if([regex]::IsMatch($t,$re)){ $t=[regex]::Replace($t,$re,$l) }else{ $t+="$l`n" } }
     [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding $false)); Start-Process thunderbird.exe -EA SilentlyContinue; Rep $true
 }
@@ -121,7 +121,7 @@ t_ligne=@{u={ Tb-Ecrire @{'network.online'=$true;'offline.startup_state'=2} }}
 t_ent=@{u={ Tb-Serveurs 'ent' }}
 t_sor=@{u={ Tb-Serveurs 'sor' }}
 t_fant=@{u={ Get-Process thunderbird -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 2; Start-Process thunderbird.exe; Start-Sleep 5; Rep ([bool](Get-Process thunderbird -EA SilentlyContinue)) 'Thunderbird est rouvert.' }}
-t_plante=@{u={ if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }; $d=Tb-Profil; foreach($f in 'global-messages-db.sqlite'){ $x=Join-Path $d $f; if(Test-Path $x){ Move-Item -LiteralPath $x "$x.bouee" -Force } }; $c=Join-Path ($d -replace [regex]::Escape($env:APPDATA),$env:LOCALAPPDATA) 'startupCache'; if(Test-Path $c){ Remove-Item $c -Recurse -Force -EA SilentlyContinue }; Start-Process thunderbird.exe; $x=Rep $true "L'index est à neuf. Thunderbird le refait tout seul : la recherche sera complète dans une heure environ. Vos mails n'ont pas bougé."; $x.vu=$true; $x }}
+t_plante=@{u={ if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }; $d=Tb-Profil; foreach($f in 'global-messages-db.sqlite'){ $x=Join-Path $d $f; if(Test-Path $x){ Move-Item -LiteralPath $x "$x.agent" -Force } }; $c=Join-Path ($d -replace [regex]::Escape($env:APPDATA),$env:LOCALAPPDATA) 'startupCache'; if(Test-Path $c){ Remove-Item $c -Recurse -Force -EA SilentlyContinue }; Start-Process thunderbird.exe; $x=Rep $true "L'index est à neuf. Thunderbird le refait tout seul : la recherche sera complète dans une heure environ. Vos mails n'ont pas bougé."; $x.vu=$true; $x }}
 d_err=@{a={ $x=Disque-Verifier; $x.vu=$true; $x }}
 i_serv=@{a={ Rep (Service-Relancer 'Spooler') }}
 i_file=@{a={ Rep (File-Vider) }}
@@ -138,8 +138,8 @@ n_web=@{a={ Net-Reparer }}
 n_dns=@{a={ $z=Reseau-Ici; [void](Executer 'ipconfig.exe' '/flushdns'); Set-DnsClientServerAddress -InterfaceAlias $z.carte -ResetServerAddresses; Rep $true }}
 n_proxy=@{u={ $k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'; Reg-Mettre $k 'ProxyEnable' 0; Rep $true }}
 n_carte=@{a={ $ok=$false; foreach($d in @(Appareil-Casse @('Net'))){ $ok=Appareil-Neuf $d }; Rep $ok }}
-s_muet=@{u={ [Bouee.Son]::Regler(0,$false,50); Rep $true }}
-s_app=@{u={ [void][Bouee.Son]::LogicielsCoupes($true); Rep $true }}
+s_muet=@{u={ [AgentVirtuel.Son]::Regler(0,$false,50); Rep $true }}
+s_app=@{u={ [void][AgentVirtuel.Son]::LogicielsCoupes($true); Rep $true }}
 s_serv=@{a={ Son-Neuf }}
 s_pil=@{a={ Pilote-Neuf @{g='son'} }}
 j_serv=@{a={ Set-Service wuauserv -StartupType Manual; Start-Service wuauserv; Rep ((Get-Service wuauserv).Status -eq 'Running') }}
@@ -150,18 +150,18 @@ blue=@{u={ Rep (Radio-Mettre 'Bluetooth' 'On') }}
 cam=@{u={ Autoriser 'webcam' 'Allow'; Rep $true };a={ Autoriser-Tous; Rep $true }}
 a_aut=@{u={ Autoriser 'microphone' 'Allow'; Rep $true };a={ Autoriser-Tous; Rep $true }}
 c_lang=@{u={ $l=Get-WinUserLanguageList; $f=@($l|Where-Object{ $_.LanguageTag -like 'fr*' })[0]; if(-not $f){ $f=(New-WinUserLanguageList 'fr-FR')[0] }; $n=New-WinUserLanguageList 'fr-FR'; $n.Clear(); $n.Add($f); foreach($x in $l){ if($x.LanguageTag -notlike 'fr*'){ $n.Add($x) } }; Set-WinUserLanguageList $n -Force; Rep $true }}
-c_num=@{u={ [Bouee.Win]::Touches(0x90); Reg-Mettre 'HKCU:\Control Panel\Keyboard' 'InitialKeyboardIndicators' '2' 'String'; Rep $true }}
-c_aide=@{u={ [Bouee.Win]::CouperAideClavier(); Rep (-not [Bouee.Win]::AideClavier()) }}
-e_taille=@{u={ $n=Ecran-Natif; $a=[Bouee.Win]::Ecran(); if($a[1] -gt $a[0]){ $n=@($n[1],$n[0]) }; Rep ([Bouee.Win]::ReglerEcran($n[0],$n[1])) }}
-e_loupe=@{u={ [Bouee.Win]::Touches(0x5B,0x1B); Start-Sleep 1; Rep (-not (Get-Process Magnify -EA SilentlyContinue)) }}
-e_cont=@{u={ [Bouee.Win]::ReglerContraste($false); Set-ItemProperty 'HKCU:\Software\Microsoft\ColorFiltering' Active 0 -EA SilentlyContinue; Rep $true "Si les couleurs ne changent pas tout de suite, fermez la session et revenez." }}
+c_num=@{u={ [AgentVirtuel.Win]::Touches(0x90); Reg-Mettre 'HKCU:\Control Panel\Keyboard' 'InitialKeyboardIndicators' '2' 'String'; Rep $true }}
+c_aide=@{u={ [AgentVirtuel.Win]::CouperAideClavier(); Rep (-not [AgentVirtuel.Win]::AideClavier()) }}
+e_taille=@{u={ $n=Ecran-Natif; $a=[AgentVirtuel.Win]::Ecran(); if($a[1] -gt $a[0]){ $n=@($n[1],$n[0]) }; Rep ([AgentVirtuel.Win]::ReglerEcran($n[0],$n[1])) }}
+e_loupe=@{u={ [AgentVirtuel.Win]::Touches(0x5B,0x1B); Start-Sleep 1; Rep (-not (Get-Process Magnify -EA SilentlyContinue)) }}
+e_cont=@{u={ [AgentVirtuel.Win]::ReglerContraste($false); Set-ItemProperty 'HKCU:\Software\Microsoft\ColorFiltering' Active 0 -EA SilentlyContinue; Rep $true "Si les couleurs ne changent pas tout de suite, fermez la session et revenez." }}
 e_pil=@{a={ Pilote-Neuf @{g='ecran'} }}
 so_pil=@{a={ Pilote-Neuf @{g='souris'} }}
 c_pil=@{a={ Pilote-Neuf @{g='clav'} }}
 a_pil=@{a={ Pilote-Neuf @{g='mic'} }}
 b_pil=@{a={ Pilote-Neuf @{g='blue'} }}
 w_compl=@{u={ if(Office-Ouvert){ return Rep $false 'Fermez Word et Excel, puis recommencez.' }; $r=0; foreach($m in @(Modules-Word)){ if($m.p -like '*HKEY_CURRENT_USER*'){ Set-ItemProperty -LiteralPath $m.p LoadBehavior 2 } else { $r++ } }; $x=Rep $true; if(-not $r){ $x.fini=$true }; $x };a={ foreach($m in @(Modules-Word)){ if($m.p -like '*HKEY_LOCAL_MACHINE*'){ Set-ItemProperty -LiteralPath $m.p LoadBehavior 2 } }; Rep $true }}
-w_norm=@{u={ if(Office-Ouvert){ return Rep $false 'Fermez Word et Excel, puis recommencez.' }; Move-Item "$env:APPDATA\Microsoft\Templates\Normal.dotm" "$env:APPDATA\Microsoft\Templates\Normal.bouee" -Force; Rep $true }}
+w_norm=@{u={ if(Office-Ouvert){ return Rep $false 'Fermez Word et Excel, puis recommencez.' }; Move-Item "$env:APPDATA\Microsoft\Templates\Normal.dotm" "$env:APPDATA\Microsoft\Templates\Normal.agent" -Force; Rep $true }}
 w_fich=@{a={ Office-Reparer 'QuickRepair' }}
 w_recup=@{u={ $f=Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Office\UnsavedFiles" -File|Sort-Object LastWriteTime -Descending|Select-Object -First 1; Start-Process 'winword.exe' ('"'+$f.FullName+'"'); $x=Rep $true 'Le document est ouvert dans Word. Enregistrez-le tout de suite.'; $x.vu=$true; $x }}
 m_ligne=@{u={ $o=Outlook-Ouvert; if($o.Session.Offline){ $o.ActiveExplorer().CommandBars.ExecuteMso('ToggleOnline'); Start-Sleep 3 }; $o.Session.SendAndReceive($false); Rep (-not $o.Session.Offline) }}
@@ -179,13 +179,13 @@ pilote=@{a={ param($o) Pilote-Neuf $o }}
 impdef=@{u={ param($o) $i=Imp-Choisie $o.imp; if(-not $i){ return Rep $false "Aucune imprimante n'est installée." }; Defaut-Mettre $i.n; Rep $true "Vos documents partiront vers : $($i.n). Imprimez une page pour essayer." }}
 a4=@{a={ param($o) Set-PrintConfiguration -PrinterName (Imp-Choisie $o.imp).n -PaperSize A4; Rep $true "C'est réglé sur A4. Imprimez une page pour essayer." }}
 scan=@{a={ Rep (Service-Relancer 'stisvc') 'Le service du scanner est relancé. Essayez avec une feuille.' }}
-son=@{u={ Haut-Parleurs; [Bouee.Son]::Regler(0,$false,50); [void][Bouee.Son]::LogicielsCoupes($true); Petit-Son; Rep $true "Un petit son vient d'être joué par : $([Bouee.Son]::NomDefaut(0))." }}
+son=@{u={ Haut-Parleurs; [AgentVirtuel.Son]::Regler(0,$false,50); [void][AgentVirtuel.Son]::LogicielsCoupes($true); Petit-Son; Rep $true "Un petit son vient d'être joué par : $([AgentVirtuel.Son]::NomDefaut(0))." }}
 sonrep=@{a={ $r=Son-Neuf; Petit-Son; $r }}
-mic=@{u={ Autoriser 'microphone' 'Allow'; Autoriser 'webcam' 'Allow'; if([Bouee.Son]::Existe(1)){ [Bouee.Son]::Regler(1,$false,80) }; Rep $true };a={ Autoriser-Tous; Rep $true 'Le micro et la caméra sont autorisés. Essayez votre appel.' }}
+mic=@{u={ Autoriser 'microphone' 'Allow'; Autoriser 'webcam' 'Allow'; if([AgentVirtuel.Son]::Existe(1)){ [AgentVirtuel.Son]::Regler(1,$false,80) }; Rep $true };a={ Autoriser-Tous; Rep $true 'Le micro et la caméra sont autorisés. Essayez votre appel.' }}
 net=@{u={ [void](Radio-Mettre 'WiFi' 'On'); $x=Rep $true 'Internet répond.'; if(Web-Repond){ $x.fini=$true }; $x };a={ Net-Reparer }}
 place=$global:REP.place
 vite=@{u={ $global:NV=Demarrage-Couper $false; Rep $true };a={ [void](Demarrage-Couper $true); Rep $true "Les logiciels inutiles ne démarreront plus tout seuls. Redémarrez l'ordinateur pour sentir la différence." }}
-redem=@{u={ param($o) New-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'BoueeDeSecours' -Value ('"'+[Diagnostics.Process]::GetCurrentProcess().MainModule.FileName+'"') -Force|Out-Null; $x=Executer 'shutdown.exe' '/r /t 25'; Rep ($x.code -eq 0) "L'ordinateur redémarre dans 25 secondes. Je reviens tout seul après." }}
+redem=@{u={ param($o) New-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'AgentVirtuel' -Value ('"'+[Diagnostics.Process]::GetCurrentProcess().MainModule.FileName+'"') -Force|Out-Null; $x=Executer 'shutdown.exe' '/r /t 25'; Rep ($x.code -eq 0) "L'ordinateur redémarre dans 25 secondes. Je reviens tout seul après." }}
 maj=@{a={ [void](Service-Relancer 'wuauserv' 'Manual'); $se=New-Object -ComObject Microsoft.Update.Session; $l=@($se.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Software' and IsHidden=0").Updates|Where-Object{ -not $_.InstallationBehavior.CanRequestUserInput }); if(-not $l.Count){ return Rep $true 'Windows est à jour.' }; $r=Maj-Installer $se $l; Rep ($r.n -eq $r.total) $(if($r.n -eq $r.total){"$($r.n) mise$(if($r.n -gt 1){'s'}) à jour installée$(if($r.n -gt 1){'s'}).$(if($r.red){' Redémarrez pour finir.'})"}else{"$($r.n) mises à jour installées sur $($r.total). Windows affiche le code $($r.err)."}) }}
 sys=@{a={ $d=Executer 'dism.exe' '/Online /Cleanup-Image /RestoreHealth' 5400; $s=Executer 'sfc.exe' '/scannow' 3600; Rep ($d.code -in 0,3010 -and $s.code -eq 0) $(if($d.code -in 0,3010 -and $s.code -eq 0){"Windows est réparé. Redémarrez l'ordinateur quand vous pouvez."}else{"Windows n'a pas pu tout réparer."}) }}
 barre=@{u={ Rep (Explorateur-Relancer) 'La barre est relancée. Essayez de cliquer dessus.' }}
@@ -194,14 +194,14 @@ pubwin=@{u={ Pub-Couper; Rep $true "Ces messages ne s'afficheront plus." }}
 copilot=@{u={ Reg-Mettre 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1; Reg-Mettre 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton' 0; Reg-Mettre 'HKCU:\Software\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1; Get-AppxPackage Microsoft.Copilot -EA SilentlyContinue|Remove-AppxPackage -EA SilentlyContinue; Rep $true "C'est coupé. Ce sera complet au prochain démarrage." }}
 edge=@{u={ $k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; foreach($n in @((Get-Item $k).GetValueNames()|Where-Object{ $_ -like 'MicrosoftEdgeAutoLaunch*' })){ Reg-Oter $k $n }; Rep $true "Edge ne s'ouvrira plus tout seul." }}
 veille=@{u={ foreach($x in 'monitor-timeout-ac 15','monitor-timeout-dc 10','standby-timeout-ac 30','standby-timeout-dc 20'){ [void](Executer 'powercfg.exe' "/change $x") }; Rep $true "L'écran s'éteindra après 15 minutes." }}
-fige=@{u={ $l=@(Get-Process|Where-Object{ $_.MainWindowHandle -ne 0 -and -not $_.Responding -and $_.ProcessName -notin 'explorer','BoueeDeSecours' }); if(-not $l.Count){ return Rep $false 'Aucun logiciel ne semble bloqué en ce moment.' }; $n=($l|ForEach-Object{ if($_.Description){$_.Description}else{$_.ProcessName} }) -join ', '; $l|Stop-Process -Force; Rep $true "Fermé : $n. Vous pouvez le rouvrir." }}
+fige=@{u={ $l=@(Get-Process|Where-Object{ $_.MainWindowHandle -ne 0 -and -not $_.Responding -and $_.ProcessName -notin 'explorer','AgentVirtuel' }); if(-not $l.Count){ return Rep $false 'Aucun logiciel ne semble bloqué en ce moment.' }; $n=($l|ForEach-Object{ if($_.Description){$_.Description}else{$_.ProcessName} }) -join ', '; $l|Stop-Process -Force; Rep $true "Fermé : $n. Vous pouvez le rouvrir." }}
 office=@{a={ Office-Reparer 'QuickRepair' }}
 officeplus=@{a={ Office-Reparer 'FullRepair' }}
 outl=@{u={ if((Tb-Profil) -and -not (Outlook-Ouvert)){ $r=Tb-Ecrire @{'network.online'=$true;'offline.startup_state'=2}; if($r.ok){ $r.dit='Thunderbird est en ligne. Regardez si de nouveaux mails arrivent.' }; return $r }; $o=Outlook-Ouvert; if(-not $o){ return Rep $false 'Ouvrez Outlook, puis recommencez.' }; if($o.Session.Offline){ $o.ActiveExplorer().CommandBars.ExecuteMso('ToggleOnline'); Start-Sleep 3 }; $o.Session.SendAndReceive($false); Rep (-not $o.Session.Offline) 'Regardez si de nouveaux mails arrivent.' }}
 heure=$global:REP.heure
-clav=@{u={ [void](& $global:REP.c_lang.u $null); [Bouee.Win]::CouperAideClavier(); if(-not (Portable) -and -not [Bouee.Win]::Verrou(0x90)){ [Bouee.Win]::Touches(0x90) }; Rep $true 'Tapez quelques lettres en bas pour essayer.' }}
+clav=@{u={ [void](& $global:REP.c_lang.u $null); [AgentVirtuel.Win]::CouperAideClavier(); if(-not (Portable) -and -not [AgentVirtuel.Win]::Verrou(0x90)){ [AgentVirtuel.Win]::Touches(0x90) }; Rep $true 'Tapez quelques lettres en bas pour essayer.' }}
 blue=@{u={ $ok=Radio-Mettre 'Bluetooth' 'On'; if($ok){ Start-Process 'ms-settings:bluetooth' }; Rep $ok $(if($ok){'Le Bluetooth est allumé. Regardez si votre appareil est dans la liste.'}else{"Je n'ai pas trouvé de Bluetooth sur cet ordinateur."}) }}
-taille=@{u={ if(Get-Process Magnify -EA SilentlyContinue){ [Bouee.Win]::Touches(0x5B,0x1B) }; $n=Ecran-Natif; if($n){ $a=[Bouee.Win]::Ecran(); if($a[1] -gt $a[0]){ $n=@($n[1],$n[0]) }; [void][Bouee.Win]::ReglerEcran($n[0],$n[1]) }; Rep $true 'Regardez si vous lisez mieux.' }}
+taille=@{u={ if(Get-Process Magnify -EA SilentlyContinue){ [AgentVirtuel.Win]::Touches(0x5B,0x1B) }; $n=Ecran-Natif; if($n){ $a=[AgentVirtuel.Win]::Ecran(); if($a[1] -gt $a[0]){ $n=@($n[1],$n[0]) }; [void][AgentVirtuel.Win]::ReglerEcran($n[0],$n[1]) }; Rep $true 'Regardez si vous lisez mieux.' }}
 batt=@{u={ foreach($x in 'monitor-timeout-dc 5','standby-timeout-dc 15'){ [void](Executer 'powercfg.exe' "/change $x") }; [void](Executer 'powercfg.exe' '/setdcvalueindex scheme_current sub_energysaver esbattthreshold 50'); [void](Executer 'powercfg.exe' '/setactive scheme_current'); Rep $true "L'économie s'allumera dès 50 % de batterie." }}
 od=@{u={ $x=@("$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe","$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe"|Where-Object{ Test-Path $_ })[0]; if(-not $x){ return Rep $false "OneDrive n'est pas installé." }; Start-Process $x '/shutdown'; Start-Sleep 4; Start-Process $x '/background'; Rep $true 'OneDrive est relancé. Regardez si le nuage est redevenu normal.' }}
 arret=@{a={ Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' HiberbootEnabled 0 -Type DWord; Rep $true "C'est réglé. Éteignez l'ordinateur normalement pour essayer." }}
@@ -223,10 +223,10 @@ def=@{u={ Start-Process 'windowsdefender://threat'; Rep $true };a={ Set-NetFirew
 partage=@{a={ Get-NetConnectionProfile|Set-NetConnectionProfile -NetworkCategory Private; Rep $true 'Regardez dans Réseau, à gauche du dossier jaune.' }}
 vpn=@{u={ [void](Executer 'rasdial.exe' '/disconnect'); Start-Sleep 2; $w=Web-Repond; Rep $w $(if($w){'Internet marche sans le VPN.'}else{'Ouvrez votre logiciel de VPN et cliquez sur Déconnecter, puis revenez ici.'}) }}
 pp=@{u={ [void](Executer 'cmd.exe' '/c echo off | clip'); Get-Process rdpclip -EA SilentlyContinue|Stop-Process -Force -EA SilentlyContinue; Rep $true 'Copiez un mot et collez-le pour essayer.' }}
-point=@{a={ Enable-ComputerRestore -Drive "$($env:SystemDrive)\"; Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' SystemRestorePointCreationFrequency 0 -Type DWord; Checkpoint-Computer -Description 'Bouée de secours' -RestorePointType MODIFY_SETTINGS; Rep $true 'Un point de retour est créé. Il servira la prochaine fois.' }}
+point=@{a={ Enable-ComputerRestore -Drive "$($env:SystemDrive)\"; Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' SystemRestorePointCreationFrequency 0 -Type DWord; Checkpoint-Computer -Description 'Agent virtuel SecureeTech' -RestorePointType MODIFY_SETTINGS; Rep $true 'Un point de retour est créé. Il servira la prochaine fois.' }}
 tact=@{a={ $l=@(Appareils @('HIDClass')|Where-Object{ $_.FriendlyName -match 'touch screen|tactile' }); if(-not $l.Count){ return Rep $false "Windows ne voit pas d'écran tactile." }; Rep (Pnp-Relancer $l) "Touchez l'écran pour essayer." }}
 fen=@{u={ Reg-Mettre 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'DisallowShaking' 1; Rep $true "C'est réglé." }}
-souris=@{u={ Reg-Mettre 'HKCU:\Control Panel\Mouse' 'DoubleClickSpeed' '700' 'String'; [Bouee.Win]::DoubleClic(700); Rep $true 'Essayez un double-clic sur un dossier.' }}
+souris=@{u={ Reg-Mettre 'HKCU:\Control Panel\Mouse' 'DoubleClickSpeed' '700' 'String'; [AgentVirtuel.Win]::DoubleClic(700); Rep $true 'Essayez un double-clic sur un dossier.' }}
 }
 # ── ordres directs ──
 $global:ORD=@{
@@ -234,10 +234,10 @@ $global:ORD=@{
 "Redémarrer l'ordinateur"=$global:ACT.redem
 'Vider la Corbeille'=@{u={ Clear-RecycleBin -Force -EA SilentlyContinue; Rep $true 'La Corbeille est vide.' }}
 'Imprimer une page de test'=@{u={ param($o) $i=Imp-Choisie $o.imp; if(-not $i){ return Rep $false "Aucune imprimante n'est installée." }; Rep (Page-Test $i.n) 'La page de test est partie.' }}
-'Monter le son'=@{u={ [Bouee.Son]::Regler(0,$false,[Bouee.Son]::Volume(0)+15); Rep $true "Le volume est à $([Bouee.Son]::Volume(0)) %." }}
-'Baisser le son'=@{u={ [Bouee.Son]::Regler(0,$false,[math]::Max(0,[Bouee.Son]::Volume(0)-15)); Rep $true "Le volume est à $([Bouee.Son]::Volume(0)) %." }}
-'Couper le son'=@{u={ [Bouee.Son]::Regler(0,$true,-1); Rep $true 'Le son est coupé.' }}
-'Remettre le son'=@{u={ [Bouee.Son]::Regler(0,$false,[math]::Max(30,[Bouee.Son]::Volume(0))); Rep $true "Le son est revenu, à $([Bouee.Son]::Volume(0)) %." }}
+'Monter le son'=@{u={ [AgentVirtuel.Son]::Regler(0,$false,[AgentVirtuel.Son]::Volume(0)+15); Rep $true "Le volume est à $([AgentVirtuel.Son]::Volume(0)) %." }}
+'Baisser le son'=@{u={ [AgentVirtuel.Son]::Regler(0,$false,[math]::Max(0,[AgentVirtuel.Son]::Volume(0)-15)); Rep $true "Le volume est à $([AgentVirtuel.Son]::Volume(0)) %." }}
+'Couper le son'=@{u={ [AgentVirtuel.Son]::Regler(0,$true,-1); Rep $true 'Le son est coupé.' }}
+'Remettre le son'=@{u={ [AgentVirtuel.Son]::Regler(0,$false,[math]::Max(30,[AgentVirtuel.Son]::Volume(0))); Rep $true "Le son est revenu, à $([AgentVirtuel.Son]::Volume(0)) %." }}
 'Monter la lumière'=@{u={ Lumiere 20 }}
 'Baisser la lumière'=@{u={ Lumiere -20 }}
 }

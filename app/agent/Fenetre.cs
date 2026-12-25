@@ -10,11 +10,11 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace Bouee
+namespace AgentVirtuel
 {
     internal sealed class Fenetre : Form
     {
-        const string Hote = "bouee.local";
+        const string Hote = "agent.local";
         readonly WebView2 _web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
         readonly Lazy<Moteur> _moteur = new Lazy<Moteur>(() => new Moteur(false));
         readonly Aide _aide = new Aide();
@@ -22,8 +22,8 @@ namespace Bouee
 
         public Fenetre()
         {
-            Text = "Bouée de secours";
-            using (var s = new MemoryStream(Program.Ressource("bouee.ico"))) Icon = new Icon(s);
+            Text = "Agent virtuel SecureeTech";
+            using (var s = new MemoryStream(Program.Ressource("agent.ico"))) Icon = new Icon(s);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.Manual;
             var z = Screen.PrimaryScreen.WorkingArea;
@@ -37,6 +37,10 @@ namespace Bouee
             Raccourci();
         }
 
+        // Cliquer sur la bouée ouvre l'agent ; recliquer le range en bas de l'écran.
+        public void Basculer() { if (WindowState != FormWindowState.Minimized && Visible && DateTime.Now - _perdu < TimeSpan.FromSeconds(4)) { WindowState = FormWindowState.Minimized; return; } Montrer(); }
+        DateTime _perdu = DateTime.Now;
+        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); _perdu = DateTime.Now; }
         public void Montrer()
         {
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
@@ -51,7 +55,7 @@ namespace Bouee
                 var exe = Application.ExecutablePath;
                 var temoin = Path.Combine(Program.Dossier, "raccourci.txt");
                 if (exe.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase) || exe.IndexOf("\\Temp\\", StringComparison.OrdinalIgnoreCase) >= 0) return;
-                var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Bouée de secours.lnk");
+                var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Agent virtuel SecureeTech.lnk");
                 if (File.Exists(temoin) && File.ReadAllText(temoin) == exe) return;
                 dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                 dynamic r = sh.CreateShortcut(lnk);
@@ -69,7 +73,7 @@ namespace Bouee
                 try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
                 catch (Exception)
                 {
-                    if (MessageBox.Show(this, "Il manque un composant de Microsoft (WebView2) sur cet ordinateur.\r\n\r\nVoulez-vous ouvrir la page officielle de Microsoft pour l'installer ? Relancez ensuite la Bouée de secours.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    if (MessageBox.Show(this, "Il manque un composant de Microsoft (WebView2) sur cet ordinateur.\r\n\r\nVoulez-vous ouvrir la page officielle de Microsoft pour l'installer ? Relancez ensuite l’Agent virtuel SecureeTech.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                         Lancer("https://developer.microsoft.com/microsoft-edge/webview2/");
                     Close();
                     return;
@@ -103,7 +107,7 @@ namespace Bouee
             catch (Exception ex)
             {
                 Program.Noter("Ouverture", ex);
-                MessageBox.Show(this, "La Bouée de secours n'a pas pu s'afficher.\r\n\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, "L’Agent virtuel SecureeTech n'a pas pu s'afficher.\r\n\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
         }

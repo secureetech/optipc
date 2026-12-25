@@ -1,4 +1,4 @@
-// ===== Bouée de secours : lien avec l'ordinateur réel (remplace le PC fictif de la maquette)
+// ===== Agent virtuel SecureeTech : lien avec l'ordinateur réel (remplace le PC fictif de la maquette)
 let nAppel=0;const attentes={},pont=window.chrome&&chrome.webview;
 if(pont)pont.addEventListener('message',e=>{const f=attentes[e.data.n];if(f){delete attentes[e.data.n];f(e.data.r||{})}});
 const appel=(quoi,id,p,adm)=>new Promise(r=>{const n=++nAppel;attentes[n]=r;pont.postMessage({n,quoi,id:id||'',p:p?JSON.stringify(p):'',adm:adm?'1':''})});

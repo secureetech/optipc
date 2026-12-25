@@ -4,7 +4,7 @@ const r=(a,b,t)=>{const n=typeof a==='string'?s.split(a).length-1:(s.match(new R
 const bout=(deb,fin,b)=>{const i=s.indexOf(deb),j=s.indexOf(fin,i);if(i<0||j<0||s.indexOf(deb,i+1)>=0)throw Error('bout '+deb.slice(0,60));s=s.slice(0,i)+b+s.slice(j)};
 const police=p=>fs.readFileSync(D+'polices/figtree-latin-'+p+'-normal.woff2').toString('base64');
 r(/<link rel="stylesheet"[^>]*>/,'<style>'+[400,600,800].map(p=>`@font-face{font-family:Figtree;font-weight:${p};src:url(data:font/woff2;base64,${police(p)})}`).join('')+'</style>');
-r(/<meta name="claude:search"[^>]*>\n/,'');r('<title>Maquette Assistance SecureeTech</title>','<title>Bouée de secours</title>');
+r(/<meta name="claude:search"[^>]*>\n/,'');r('<title>Maquette Assistance SecureeTech</title>','<title>Agent virtuel SecureeTech</title>');
 // une seule fenêtre : ni faux bureau, ni fausse barre
 r(/<button id="bur"[\s\S]*?<\/button>/,'');r(/<footer>[\s\S]*?<\/footer>/,'');
 r('</style></head>','main{padding:0}#win{width:100%;border-radius:0;box-shadow:none}#red{display:none}body{background:var(--win)}#fil>*{width:100%;max-width:640px;margin-inline:auto}#fil>.moi{width:auto;margin-right:max(0px,calc(50% - 320px))}</style></head>');

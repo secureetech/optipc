@@ -5,12 +5,12 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace Bouee
+namespace AgentVirtuel
 {
     internal static class Program
     {
-        public static readonly string Dossier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BoueeDeSecours");
-        const string Signal = "Local\\BoueeDeSecours_Afficher";
+        public static readonly string Dossier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentVirtuel");
+        const string Signal = "Local\\AgentVirtuel_Afficher";
 
         [STAThread]
         static void Main(string[] args)
@@ -21,11 +21,21 @@ namespace Bouee
 
             // Mode « aide » : lancé par la fenêtre après l'accord du client, pour les seules réparations qui demandent les droits administrateur.
             int i = Array.IndexOf(args, "-aide");
-            if (i >= 0 && i + 1 < args.Length) { Aide.Servir(args[i + 1]); return; }
+            if (i >= 0 && i + 1 < args.Length) 
+            {
+                // Le compte administrateur peut être différent : la licence se lit chez le client (elle est signée et liée à ce PC).
+                try { if (i + 2 < args.Length) Environment.SetEnvironmentVariable("AGENT_LAD", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(args[i + 2]))); } catch { }
+                Aide.Servir(args[i + 1]); return;
+            }
+#if ESSAI
+            // Essai automatique (GitHub) : lit tout, sans rien changer, et écrit le résultat.
+            int e0 = Array.IndexOf(args, "-essai");
+            if (e0 >= 0 && e0 + 1 < args.Length) { Essai(args[e0 + 1], args.Skip(e0 + 2).ToArray()); return; }
+#endif
 
             Extraire();
             bool premier;
-            using (var mutex = new Mutex(true, "Local\\BoueeDeSecours_Instance", out premier))
+            using (var mutex = new Mutex(true, "Local\\AgentVirtuel_Instance", out premier))
             {
                 if (!premier)
                 {
@@ -48,7 +58,7 @@ namespace Bouee
             using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset, Signal))
             {
                 var f = new Fenetre();
-                var t = new Thread(() => { while (true) { ev.WaitOne(); try { f.BeginInvoke(new Action(f.Montrer)); } catch { } } }) { IsBackground = true };
+                var t = new Thread(() => { while (true) { ev.WaitOne(); try { f.BeginInvoke(new Action(f.Basculer)); } catch { } } }) { IsBackground = true };
                 f.Shown += (s, e) => { if (!t.IsAlive) t.Start(); };
                 Application.Run(f);
             }
@@ -87,6 +97,19 @@ namespace Bouee
             };
         }
 
+#if ESSAI
+        static void Essai(string sortie, string[] demandes)
+        {
+            using (var w = new StreamWriter(sortie, false, new System.Text.UTF8Encoding(false)))
+            using (var m = new Moteur(Array.IndexOf(demandes, "ADMIN") >= 0))
+                foreach (var d in demandes.Where(d => d != "ADMIN"))
+                {
+                    var p = d.Split(new[] { ':' }, 3); var t = System.Diagnostics.Stopwatch.StartNew();
+                    w.WriteLine(p[0] + " " + p[1] + " " + t.ElapsedMilliseconds + "ms " + m.Appeler(p[0], p[1], p.Length > 2 ? p[2] : "") + " (" + t.ElapsedMilliseconds + " ms)"); w.Flush();
+                }
+        }
+
+#endif
         static readonly object Verrou = new object();
         public static void Noter(string ou, Exception ex) { Noter(ou + " : " + (ex == null ? "?" : ex.ToString())); }
         public static void Noter(string m)

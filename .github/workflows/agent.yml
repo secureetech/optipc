@@ -1,0 +1,31 @@
+# Agent virtuel : compilation et essai sur un vrai Windows à chaque envoi de code (sans signature ni publication).
+name: Vérification de l'Agent virtuel
+on:
+  push:
+    paths: ["app/agent/**", ".github/workflows/agent.yml"]
+  workflow_dispatch:
+jobs:
+  verifier:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - name: Compilation
+        shell: pwsh
+        run: |
+          dotnet build app/agent/AgentVirtuel.csproj -c Release -o sortie -p:Essai=true
+          if ($LASTEXITCODE -ne 0) { throw "Compilation échouée" }
+          New-Item -ItemType Directory -Force seul, resultat | Out-Null
+          Copy-Item sortie/AgentVirtuel.exe seul/
+      - name: Contrôles et réparations
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1
+      - name: Fenêtre
+        if: always()
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/fenetre.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: resultat, path: resultat }
