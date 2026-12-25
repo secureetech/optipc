@@ -7,9 +7,9 @@ function Reg-Mettre($p,$n,$v,$type='DWord'){
     $av = Reg-Lire $p $n
     if(-not (Test-Path -LiteralPath $p)){ New-Item -Path $p -Force | Out-Null }
     New-ItemProperty -LiteralPath $p -Name $n -Value $v -PropertyType $type -Force | Out-Null
-    if($global:AVANT -ne $null){ [void]$global:AVANT.Add(@{p=$p;n=$n;v=$av;t=$type}) }
+    if($null -ne $global:AVANT){ [void]$global:AVANT.Add(@{p=$p;n=$n;v=$av;t=$type}) }
 }
-function Reg-Oter($p,$n){ $av = Reg-Lire $p $n; if($av -ne $null){ Remove-ItemProperty -LiteralPath $p -Name $n -Force -EA SilentlyContinue; if($global:AVANT -ne $null){ [void]$global:AVANT.Add(@{p=$p;n=$n;v=$av;t='String'}) } } }
+function Reg-Oter($p,$n){ $av = Reg-Lire $p $n; if($null -ne $av){ Remove-ItemProperty -LiteralPath $p -Name $n -Force -EA SilentlyContinue; if($null -ne $global:AVANT){ [void]$global:AVANT.Add(@{p=$p;n=$n;v=$av;t='String'}) } } }
 function Portable { [bool](Get-CimInstance Win32_Battery -EA SilentlyContinue) }
 # Lance un programme de Windows sans fenêtre et attend sa fin.
 function Executer([string]$exe,[string]$arguments='',[int]$sec=60){
@@ -171,6 +171,6 @@ function Appel-Agent([string]$quoi,[string]$id,[string]$p){
 }
 function Remettre-Avant {
     $f = "$($global:DOS)\avant.json"; if(-not (Test-Path $f)){ return Rep $false "Il n'y a rien à remettre." }
-    foreach($x in @((Get-Content $f -Raw | ConvertFrom-Json).l)){ if($x.v -eq $null){ Remove-ItemProperty -LiteralPath $x.p -Name $x.n -Force -EA SilentlyContinue } else { New-ItemProperty -LiteralPath $x.p -Name $x.n -Value $x.v -PropertyType $x.t -Force | Out-Null } }
+    foreach($x in @((Get-Content $f -Raw | ConvertFrom-Json).l)){ if($null -eq $x.v){ Remove-ItemProperty -LiteralPath $x.p -Name $x.n -Force -EA SilentlyContinue } else { New-ItemProperty -LiteralPath $x.p -Name $x.n -Value $x.v -PropertyType $x.t -Force | Out-Null } }
     Remove-Item $f -Force; [AgentVirtuel.Win]::Prevenir('ImmersiveColorSet'); Rep $true "C'est remis comme avant."
 }

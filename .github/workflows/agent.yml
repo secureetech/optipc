@@ -53,6 +53,11 @@ jobs:
         timeout-minutes: 15
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 outils
+      - name: "Essai : client"
+        if: always()
+        timeout-minutes: 15
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 client
       - name: "Essai : tout"
         if: always()
         timeout-minutes: 25

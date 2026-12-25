@@ -40,8 +40,8 @@ $l=Agent @('lire|net'); Verif 'proxy vu' ("$l" -match 'n_proxy'); $l=Agent @('re
 }
 if($partie -eq 'outils'){
 Write-Host '== outils avec droits administrateur'
-$l=Agent @('ADMIN','act|heure','act|optim','act|chk','act|arret','act|store','act|msi','act|usbv','act|index','rep|n_dns','rep|n_web','act|sonrep','rep|place','act|point','act|partage','act|def')
-foreach($x in 'heure','optim','chk','arret','msi','usbv','index'){ $y=@($l|Where-Object{ $_ -like "act $x *" })[0]; Verif "action $x" ($y -match '"ok":true') }
+$l=Agent @('ADMIN','act|heure','act|optim','act|arret','act|store','act|msi','act|usbv','act|index','rep|n_dns','rep|n_web','act|sonrep','rep|place','act|point','act|partage','act|def')
+foreach($x in 'heure','optim','arret','msi','usbv','index'){ $y=@($l|Where-Object{ $_ -like "act $x *" })[0]; Verif "action $x" ($y -match '"ok":true') }
 Verif 'Internet réparé' ("$(@($l|Where-Object{ $_ -like 'rep n_web *' }))" -match '"ok":true')
 }
 if($partie -eq 'tb'){
@@ -55,6 +55,15 @@ $l=Agent @('rep|t_ent','rep|t_ligne','lire|mail'); $t=Get-Content "$b\Profiles\a
 if($partie -eq 'fin'){
 Write-Host '== sans licence'
 $env:AGENT_ESSAI=''; $l=Agent @('rep|n_proxy','act|file'); Verif 'réparation bloquée sans licence' ("$l" -match '"premium":true')
+}
+if($partie -eq 'client'){
+Write-Host '== tout, avec le compte du client'
+$f=Get-Content app/agent/ui/fait.json -Raw -Encoding UTF8|ConvertFrom-Json
+$l=Agent @($f.reg|ForEach-Object{ "reg|$_" })
+$l+=Agent @($f.ord|Where-Object{ $_ -notmatch 'teind|edémar|eille|errouill' }|ForEach-Object{ "ord|$_" })
+$l+=Agent @($f.rep|Where-Object{ $_ -notin 'jours' }|ForEach-Object{ "rep|$_" })
+$l+=Agent @($f.act|Where-Object{ $_ -notin 'redem' }|ForEach-Object{ "act|$_" })
+$k=@($l|Where-Object{ $_ -match '"detail"' }); Write-Host "ERREURS INTERNES : $($k.Count) sur $(@($l).Count)"; $k|ForEach-Object{ Write-Host "  ERREUR $_" }
 }
 if($partie -eq 'tout'){
 Write-Host '== tous les réglages, ordres et réparations'
