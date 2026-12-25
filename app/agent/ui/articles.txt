@@ -1,0 +1,78 @@
+imprimante-hors-connexion|Mon imprimante est « hors connexion »|imprim.*(hors (connexion|ligne)|injoignable|deconnect)|i_vue
+file-impression-bloquee-windows|Débloquer une impression coincée|(file|document|impression).*(bloqu|attente|coinc)|imprim.*(bloqu|attente)
+pilote-imprimante-installer-reinstaller-windows|Installer ou réinstaller le pilote d'une imprimante|(pilote|install|ajout).*(imprim)|imprim.*(pilote|install|ajout)
+scanner-non-detecte-windows-solutions|Le scanner n'est pas détecté|scan.*(pas|detect|trouv|marche|reconn)
+scanner-un-document|Scanner un document|scan|numeris
+imprimante-ne-fonctionne-plus|L'imprimante ne fonctionne plus|imprim|cartouche|encre
+outlook-n-envoie-plus-de-mails|Outlook n'envoie plus de mails|(mail|outlook|message).*(part|envo)|smtp|sortant|envoi
+mot-de-passe-mail-oublie|J'ai oublié le mot de passe de ma messagerie|mot de passe.*(mail|messagerie|gmail|orange|outlook)|(mail|messagerie|gmail).*mot de passe
+creer-une-adresse-mail|Créer une adresse mail|(creer|nouvelle).*(adresse|mail)
+je-ne-recois-plus-mes-mails|Je ne reçois plus mes mails|\bmails?\b|outlook|thunderbird|messagerie|entrant
+partage-de-connexion|Partager la connexion du téléphone|partage.*connexion|connexion.*telephone
+connexion-lente-pc-windows|Internet est lent|(internet|connexion|wifi|debit).*lent
+coupures-wi-fi-windows-deconnexions|Le Wi-Fi se coupe sans arrêt|(wifi|wi fi|internet|connexion).*(coup|saute|deconnect|perd)
+plus-de-wifi-sur-mon-ordinateur|Plus de Wi-Fi sur l'ordinateur|wifi|wi fi|internet|\bbox\b|reseau|connexion
+casque-bluetooth-ne-se-connecte-pas|Le casque Bluetooth ne se connecte pas|(casque|ecouteur|enceinte).*bluetooth|bluetooth.*(casque|ecouteur|enceinte)
+bluetooth-non-detecte-windows|Le Bluetooth n'est pas détecté|bluetooth
+micro-ne-marche-pas-windows-teams-zoom|Le micro ne marche pas|\bmicro\b
+webcam-ne-fonctionne-plus|La webcam ne fonctionne plus|webcam|camera
+jai-plus-de-son-sur-mon-ordinateur|Je n'ai plus de son|\bson\b|haut parleur|enceinte|casque|audio
+clavier-en-qwerty-solutions-azerty-windows|Le clavier est passé en QWERTY|qwerty|azerty|(lettres?|touches?).*(invers|melang|change)|clavier.*(anglais|langue)
+clavier-ne-fonctionne-plus|Le clavier ne fonctionne plus|clavier|touche
+souris-qui-ne-fonctionne-plus|La souris ne fonctionne plus|souris|pave tactile|curseur
+disque-dur-externe-non-reconnu|Le disque externe n'est pas reconnu|disque (dur )?externe
+usb-non-reconnu-windows|Une clé USB n'est pas reconnue|\busb\b
+telephone-non-reconnu-par-le-pc|Le téléphone n'est pas reconnu par le PC|telephone.*(reconn|detect|branch)
+transferer-photos-iphone-vers-pc|Transférer les photos d'un iPhone|photos?.*iphone|iphone.*photo
+transferer-photos-android-vers-pc|Transférer les photos d'un téléphone Android|photos?.*(android|telephone|samsung)|(android|telephone|samsung).*photo
+disque-dur-a-100-pourcent|Le disque est à 100 %|disque.*100
+changer-disque-dur|Changer de disque dur|(changer|remplacer|installer).*(disque|ssd)|\bssd\b
+espace-disque-plein-windows|Le disque est plein|disque.*(plein|place|espace)|plus de place|espace disque|stockage
+nettoyer-ordinateur|Nettoyer son ordinateur|nettoy|cleanmgr|fichiers? (inutile|temporaire)
+pc-lent-au-demarrage|Le PC est lent à démarrer|(lent|long).*(demarr|allum)|(demarr|allum).*(lent|long)
+accelerer-mon-ordinateur|Accélérer son ordinateur|acceler|plus vite|optimis|defrag
+mon-ordinateur-est-lent|Mon ordinateur est lent|\blent|rame|lenteur
+quel-ordinateur-choisir|Quel ordinateur choisir ?|(choisir|acheter|quel).*(ordinateur|\bpc\b)|remplacer.*ordinateur
+pc-qui-chauffe|Le PC chauffe|chauff|chaud|ventilateur
+ordinateur-redemarre-en-boucle|L'ordinateur redémarre en boucle|redemarre.*(boucle|seul|arret|cesse)
+pc-qui-s-eteint-tout-seul|Le PC s'éteint tout seul|s eteint|eteint.*seul
+ordinateur-ne-s-eteint-plus|L'ordinateur ne s'éteint plus|(veut|ne|arrive).*(eteind|eteint)
+mon-ordinateur-ne-demarre-plus|L'ordinateur ne démarre plus|(ne|pas|plus).*(demarre|s allume|allume)
+ecran-bleu-ordinateur|L'écran bleu|ecran bleu
+ecran-noir-windows-10-11|L'écran noir|ecran.*noir
+ecran-externe-ne-fonctionne-pas|Le deuxième écran ne fonctionne pas|(ecran|moniteur).*(externe|deuxieme|second|hdmi)|hdmi
+texte-trop-petit-ecran-windows|Le texte est trop petit|(texte|ecriture|lettres|tout).*(petit|agrandi|gros)
+icones-du-bureau-disparues-windows|Les icônes du bureau ont disparu|icone|bureau.*(vide|dispar)
+bug-apres-mise-a-jour-windows|Un souci après une mise à jour de Windows|apres.*mise a jour
+mise-a-jour-windows-bloquee|La mise à jour de Windows est bloquée|mises? a jour|windows update
+code-erreur-windows|Comprendre un code d'erreur Windows|code|codes? (d )?erreur|erreur [0-9a-z]*[0-9]|\b0x
+reparer-fichiers-systeme-windows|Réparer les fichiers de Windows|\bsfc\b|dism|fichiers? (de windows|systeme)
+reinitialiser-windows-10-sans-perdre-ses-donnees|Réinitialiser Windows sans perdre ses données|reinitialis|remettre.*(neuf|zero)
+reparer-windows-sans-perdre-ses-fichiers|Réparer Windows sans perdre ses fichiers|repar.*windows
+installer-windows-11-pc-non-compatible|Windows 11 et les PC non compatibles|windows 11
+windows-10-fin-de-support|La fin de Windows 10|windows 10
+demarrer-ordinateur-sur-cle-usb|Démarrer sur une clé USB|demarrer.*usb
+application-ne-repond-plus|Une application ne répond plus|repond (plus|pas)|\bfige|gele|plante
+batterie-pc-portable-ne-charge-plus|La batterie ne charge plus|batterie|chargeur|charge plus
+recuperer-fichiers-supprimes|Retrouver des fichiers supprimés|(supprim|efface|perdu|recuper|retrouv).*(fichier|photo|document|dossier)|(fichier|photo|document|dossier).*(supprim|efface|perdu|dispar)
+sauvegarder-fichiers-importants|Sauvegarder ses fichiers importants|sauvegard
+arnaque-faux-support-technique|L'arnaque au faux support technique|(faux|appel).*(support|technicien|microsoft)|arnaque|escro
+ordinateur-bloque-virus|Un message dit que l'ordinateur est bloqué|(ordinateur|ecran|pc).*bloqu|message.*(virus|bloqu)
+faux-virus|Les fausses alertes de virus|(fausse|faux).*(alerte|virus)
+ransomware-fichiers-chiffres|Des fichiers bloqués contre une rançon|rancon|ransom|chiffre
+compte-gmail-pirate|Mon compte Gmail est piraté|(gmail|compte|mail).*(pirat|hack)
+ordinateur-pirate-que-faire|Mon ordinateur est piraté : que faire ?|pirat|hack
+reconnaitre-un-mail-frauduleux|Reconnaître un mail frauduleux|mail.*(suspect|fraud|faux|douteux)|phishing|hameconn
+supprimer-un-virus|Supprimer un virus|virus|malware|menace
+navigateur-pirate-chrome-edge-extensions-suspectes|Le navigateur est détourné|(page|moteur).*(accueil|recherche).*(change)|extension
+supprimer-pubs-pc|Supprimer les publicités|\bpubs?\b|publicit
+vider-le-cache|Vider le cache du navigateur|cache|cookie|chrome|edge|firefox|navigateur
+windows-vous-espionne-proteger-vie-privee|Protéger sa vie privée sur Windows|vie privee|espion
+antivirus-gratuit-windows|L'antivirus gratuit de Windows|defender|antivirus.*(gratuit|windows)
+quel-antivirus-choisir|Quel antivirus choisir ?|antivirus
+pin-bloque-windows|Le code PIN est bloqué|\bpin\b
+mot-de-passe-oublie-windows|Mot de passe Windows oublié|mot de passe
+modifier-un-pdf|Modifier un PDF|\bpdf\b
+copier-coller|Copier et coller|copier|coller|presse papier
+faire-une-capture-decran-sur-pc|Faire une capture d'écran|capture
+astuces-windows-fonctions-cachees|Des astuces utiles de Windows|astuce|raccourci

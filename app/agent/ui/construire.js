@@ -4,13 +4,17 @@ const r=(a,b,t)=>{const n=typeof a==='string'?s.split(a).length-1:(s.match(new R
 const bout=(deb,fin,b)=>{const i=s.indexOf(deb),j=s.indexOf(fin,i);if(i<0||j<0||s.indexOf(deb,i+1)>=0)throw Error('bout '+deb.slice(0,60));s=s.slice(0,i)+b+s.slice(j)};
 const police=p=>fs.readFileSync(D+'polices/figtree-latin-'+p+'-normal.woff2').toString('base64');
 r(/<link rel="stylesheet"[^>]*>/,'<style>'+[400,600,800].map(p=>`@font-face{font-family:Figtree;font-weight:${p};src:url(data:font/woff2;base64,${police(p)})}`).join('')+'</style>');
-r(/<meta name="claude:search"[^>]*>\n/,'');r('<title>Maquette Assistance SecureeTech</title>','<title>Agent virtuel SecureeTech</title>');
+r(/<meta name="claude:search"[^>]*>\n/,'');
 // une seule fenêtre : ni faux bureau, ni fausse barre
-r(/<button id="bur"[\s\S]*?<\/button>/,'');r(/<footer>[\s\S]*?<\/footer>/,'');
-r('</style></head>','main{padding:0}#win{width:100%;border-radius:0;box-shadow:none}#red{display:none}body{background:var(--win)}#fil>*{width:100%;max-width:640px;margin-inline:auto}#fil>.moi{width:auto;margin-right:max(0px,calc(50% - 320px))}</style></head>');
-bout("const basc=()=>","$('gros').onclick","");
+r(/<button id="bur"[\s\S]*?<\/button>/,'');r(/<select id="pc"[^\n]*\n/,'');
+r('<button>Envoyer</button></form>','<button>Envoyer</button></form>\n<nav id="pied"><button id="bugb">Signaler un bug</button><button id="licb">Ma licence</button><button id="majb" hidden>Nouvelle version à télécharger</button></nav>');
+r('</style></head>',`main,html body main{padding:0!important}#win{width:100%;border-radius:0!important;box-shadow:none;border:0!important;animation:none}#fil>*{width:100%;max-width:640px;margin-inline:auto}#fil>.moi{width:auto;margin-right:max(0px,calc(50% - 320px))}
+#pied{display:flex;gap:4px;padding:0 10px 8px;flex-wrap:wrap}#pied button{min-height:36px;border:0;background:none;color:var(--soft);font-size:15px;padding:0 8px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}#pied button:hover{color:var(--ink)}#pied #majb{color:var(--act);font-weight:600;margin-left:auto}form{padding-bottom:4px}
+.champ{display:block;width:100%;min-height:50px;border:2px solid var(--soft);border-radius:12px;background:var(--carte);color:var(--ink);font:inherit;padding:10px 14px;margin:0 0 12px;resize:vertical}.err{color:var(--act);font-weight:600}.err:empty{display:none}.mini{border:0;background:none;padding:4px 0;color:inherit;text-decoration:underline}
+.art{display:block;width:100%;text-align:left;margin:14px 0 0;padding:12px 0 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px}.art span{display:block;color:var(--soft);font-weight:400;text-decoration:none}.art:hover{color:var(--ink)}</style></head>`);
+r(/\$\('bur'\)\.onclick=[^\n]*\n/,'');
 bout("$('pc').innerHTML=","// sujet de secours","");
-bout("$('jbt').onclick","const journal=","// vue de l'équipe : Ctrl + Maj + E, jamais affichée au client\naddEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='e'){e.preventDefault();equipe()}});\n");
+r("$('svi').onclick=suivi;","$('svi').onclick=suivi;\n// vue de l'équipe : Ctrl + Maj + E, jamais affichée au client\naddEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='e'){e.preventDefault();equipe()}});");
 r("$('win').hidden=false;const el=add(`<h2>Journal","const el=add(`<h2>Journal");
 r(' Dans le vrai logiciel, elle sera dans votre CRM.',' Elle s\'ouvre avec Ctrl, Maj et E.');
 r("const garderB=()=>{bugs=bugs.slice(0,200);ranger('st-bugs',bugs)};","const garderB=()=>{bugs=bugs.slice(0,200);ranger('st-bugs',bugs);appel('garder','',{bugs,appris,stats})};");
@@ -92,11 +96,17 @@ r("Lancer l'analyse OptiPC","Lancer l'analyse antivirus");
 r("const bt=repBouton(q);if(bt){bulle=q;return bt.click()}","const bt=repBouton(q);if(bt){bulle=q;return bt.click()}\n if(MAT.test(p)&&!ECHEC.test(p)){const m=add(esc(q),'moi');return conseilMat(m)}\n {const k=outilDem(q);if(k&&!encours)return lancerOutil(k,q)}");
 r("if(d.v==='lot')return lot(d.g);","if(d.v==='lot')return lot(d.g);\n if(d.v==='mat')return conseilMat(m);\n if(d.v==='achat'){neuf();pas=null;D.tous();dire(D.lire('acheter un ordinateur'));return voir(m)}");
 // base des réponses : celle du serveur si elle est plus récente, sinon celle du logiciel
-{const i=s.indexOf('const F=['),j=s.indexOf('];\n',i)+1,F=s.slice(i+8,j);s=s.slice(0,i)+'const F=BASE?BASE.F:'+F+s.slice(j);
+let ARTL;{const i=s.indexOf('const F=['),j=s.indexOf('];\n',i)+1,F=s.slice(i+8,j);s=s.slice(0,i)+'const F=BASE?BASE.F:'+F+s.slice(j);
  const a=s.indexOf('const Q={'),b=s.indexOf('};',a)+1,Q=s.slice(a+8,b);s=s.slice(0,a)+'const Q=BASE?BASE.Q:'+Q+s.slice(b);
  const c=s.indexOf('const PIDX=['),e=s.indexOf('];\n',c)+1,P=s.slice(c+11,e);s=s.slice(0,c)+'const PIDX=BASE?BASE.PIDX:'+P+s.slice(e);
- const V=+(process.env.BASEV||new Date().toISOString().replace(/\D/g,'').slice(0,12)),B={v:V,min:1,F:JSON.parse(F),Q:JSON.parse(Q),PIDX:JSON.parse(P)};fs.writeFileSync(D+'base.json',JSON.stringify(B));fs.writeFileSync(D+'base.version',String(V));
+ const V=+(process.env.BASEV||new Date().toISOString().replace(/\D/g,'').slice(0,12)),L_=ARTL=fs.readFileSync(D+'articles.txt','utf8').trim().split('\n').map(l=>{const[a,b,...c]=l.split('|');return[a,b,c.join('|')]}),B={v:V,min:1,A:ARTL,F:JSON.parse(F),Q:JSON.parse(Q),PIDX:JSON.parse(P)};fs.writeFileSync(D+'base.json',JSON.stringify(B));fs.writeFileSync(D+'base.version',String(V));
  r('<script>\n{\n','<script>/*BASE-EN-LIGNE*/</script>\n<script>\n{\nconst BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>'+V+'&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;\n')}
+// articles, licence, bug
+r("const rp=lireR('st-reprise');",fs.readFileSync(D+'plus.js','utf8').replace('/*ARTICLES*/[]',()=>'BASE&&BASE.A||'+JSON.stringify(ARTL))+"\nconst rp=lireR('st-reprise');");
+r("if(!b)return;const d=b.dataset,x=b.textContent;","if(!b)return;const d=b.dataset,x=b.textContent;if(plusClic(d,b))return;");
+r("s=c&&c.t(PC);\n if(d.v==='tout')","s=c&&c.t(PC);\n if(bloque(d,s))return carteLic(d);\n if(d.v==='tout')");
+r("${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>`;};","${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>${p.info?'':lienArt(p.t)}`;};");
+r("<button data-a=\"themes\">Autre problème</button></div>`,'rep');\n if(r.type==='choix')","<button data-a=\"themes\">Autre problème</button></div>${lienArt('')}`,'rep');\n if(r.type==='choix')");
 // contrôles supprimés de la démo
 s=s.replace(/PCS\.soucis\.hist=[^\n]*?choisirPC\('soucis'\);/,'');
 s=s.replace(/Dans la maquette, l'ordinateur est fictif[^\n]*/,'').replace(' (remplace le PC fictif de la maquette)','');if(/maquette/i.test(s))throw Error('reste maquette');

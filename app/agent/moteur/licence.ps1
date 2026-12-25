@@ -351,5 +351,7 @@ function Licence-Renouveler {
 # Signalement d'un bug, et questions que l'agent n'a pas comprises (sans nom, adresse ni mot de passe).
 function Envoyer([string]$chemin,$o){ $h=@{app='agent';version=$global:VERSION;poste=(Get-MachineFingerprint).Substring(0,16)}; foreach($p in $o.PSObject.Properties){ $h[$p.Name]=$p.Value }; $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+$chemin) 'POST' $h 25; Rep ([bool]$r.ok) }
 function Prix-Agent { try{ $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+'/v1/prix') 'GET' $null 12; $p=$r.data.produits.agent; if($p.prix){ return @{ok=$true;prix=[string]$p.prix;periode=[string]$p.periode} } }catch{}; Rep $false }
+# Nouvelle version : seulement pour l'agent installé seul. Avec OptiPC, c'est OptiPC qui le met à jour.
+function Maj-Agent { $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+"/v1/agent/update?version=$global:VERSION&machine=$(Get-MachineFingerprint)") 'GET' $null 15; $seul=[Diagnostics.Process]::GetCurrentProcess().MainModule.FileName -notmatch '\\OptiPC'; @{ok=$true;maj=[bool]($seul -and $r.ok -and $r.data.update_available)} }
 # Ce qui reste gratuit : sauver un document, analyser les virus, rallumer la protection, redémarrer.
 $global:LIBRES='w_recup','p_ext','analyse','def','redem'
