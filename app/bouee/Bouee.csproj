@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Bouée de secours : l'assistant de dépannage livré avec OptiPC. Programme séparé, sans droits administrateur. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>BoueeDeSecours</AssemblyName>
+    <RootNamespace>Bouee</RootNamespace>
+    <ApplicationIcon>bouee.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.1.0</Version>
+    <Company>H2OCONSULTING - FZCO</Company>
+    <Product>Bouée de secours</Product>
+    <AssemblyTitle>Bouée de secours</AssemblyTitle>
+    <Description>Bouée de secours - assistant de dépannage SecureeTech</Description>
+    <Copyright>SecureeTech</Copyright>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Web.Extensions" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="Microsoft.PowerShell.5.1.ReferenceAssemblies" Version="1.0.0" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="ui\index.html" LogicalName="ui/index.html" />
+    <EmbeddedResource Include="moteur\*.ps1" LogicalName="moteur/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="bouee.ico" LogicalName="bouee.ico" />
+  </ItemGroup>
+  <Target Name="EmbedWebView2" BeforeTargets="PrepareForBuild">
+    <PropertyGroup><WV2Dir>$(NuGetPackageRoot)microsoft.web.webview2/1.0.2903.40/</WV2Dir></PropertyGroup>
+    <ItemGroup>
+      <EmbeddedResource Include="$(WV2Dir)lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="deps/Microsoft.Web.WebView2.Core.dll" />
+      <EmbeddedResource Include="$(WV2Dir)lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="deps/Microsoft.Web.WebView2.WinForms.dll" />
+      <EmbeddedResource Include="$(WV2Dir)runtimes/win-x64/native/WebView2Loader.dll" LogicalName="deps/WebView2Loader.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

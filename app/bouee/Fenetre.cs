@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Bouee
+{
+    internal sealed class Fenetre : Form
+    {
+        const string Hote = "bouee.local";
+        readonly WebView2 _web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
+        readonly Lazy<Moteur> _moteur = new Lazy<Moteur>(() => new Moteur(false));
+        readonly Aide _aide = new Aide();
+        CoreWebView2Environment _env;
+
+        public Fenetre()
+        {
+            Text = "Bouée de secours";
+            using (var s = new MemoryStream(Program.Ressource("bouee.ico"))) Icon = new Icon(s);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            StartPosition = FormStartPosition.Manual;
+            var z = Screen.PrimaryScreen.WorkingArea;
+            float d = DeviceDpi / 96f;
+            int l = Math.Min((int)(600 * d), z.Width), h = Math.Min((int)(860 * d), z.Height - 20);
+            MinimumSize = new Size(Math.Min((int)(380 * d), z.Width), Math.Min((int)(480 * d), z.Height));
+            Bounds = new Rectangle(z.Left + (z.Width - l) / 2, z.Top + (z.Height - h) / 2, l, h);
+            Controls.Add(_web);
+            Load += async (s, e) => await Ouvrir();
+            FormClosed += (s, e) => { _aide.Dispose(); if (_moteur.IsValueCreated) Task.Run(() => _moteur.Value.Dispose()).Wait(1500); };
+            Raccourci();
+        }
+
+        public void Montrer()
+        {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate(); TopMost = true; TopMost = false;
+        }
+
+        // L'icône du bureau, une seule fois : si le client la supprime, on ne la remet pas.
+        void Raccourci()
+        {
+            try
+            {
+                var exe = Application.ExecutablePath;
+                var temoin = Path.Combine(Program.Dossier, "raccourci.txt");
+                if (exe.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase) || exe.IndexOf("\\Temp\\", StringComparison.OrdinalIgnoreCase) >= 0) return;
+                var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Bouée de secours.lnk");
+                if (File.Exists(temoin) && File.ReadAllText(temoin) == exe) return;
+                dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                dynamic r = sh.CreateShortcut(lnk);
+                r.TargetPath = exe; r.WorkingDirectory = Path.GetDirectoryName(exe); r.IconLocation = exe + ",0"; r.Description = "Un souci avec l'ordinateur ? Cliquez ici."; r.Save();
+                File.WriteAllText(temoin, exe);
+            }
+            catch (Exception ex) { Program.Noter("Icône du bureau", ex); }
+        }
+
+        async Task Ouvrir()
+        {
+            try
+            {
+                CoreWebView2Environment.SetLoaderDllFolderPath(Program.DossierLib);
+                try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+                catch (Exception)
+                {
+                    if (MessageBox.Show(this, "Il manque un composant de Microsoft (WebView2) sur cet ordinateur.\r\n\r\nVoulez-vous ouvrir la page officielle de Microsoft pour l'installer ? Relancez ensuite la Bouée de secours.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                        Lancer("https://developer.microsoft.com/microsoft-edge/webview2/");
+                    Close();
+                    return;
+                }
+                _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Dossier, "WebView2"));
+                await _web.EnsureCoreWebView2Async(_env);
+                var c = _web.CoreWebView2;
+                c.Settings.AreDevToolsEnabled = false;
+                c.Settings.AreDefaultContextMenusEnabled = false;
+                c.Settings.IsStatusBarEnabled = false;
+                c.Settings.AreBrowserAcceleratorKeysEnabled = false;
+                c.Settings.IsGeneralAutofillEnabled = false;
+                c.Settings.IsPasswordAutosaveEnabled = false;
+                c.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+                c.WebResourceRequested += (s, e) =>
+                {
+                    // La fenêtre n'affiche que sa propre page : aucun contenu venu d'Internet.
+                    var u = new Uri(e.Request.Uri);
+                    if (u.Scheme == "data" || u.Scheme == "blob") return;
+                    bool page = u.Host == Hote && (u.AbsolutePath == "/" || u.AbsolutePath == "/index.html");
+                    e.Response = page
+                        ? _env.CreateWebResourceResponse(new MemoryStream(Program.Ressource("ui/index.html")), 200, "OK", "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store")
+                        : _env.CreateWebResourceResponse(null, 404, "Not Found", "");
+                };
+                c.NavigationStarting += (s, e) => { Uri u; if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out u) || u.Host != Hote) e.Cancel = true; };
+                c.NewWindowRequested += (s, e) => e.Handled = true;
+                c.WebMessageReceived += Recu;
+                c.ProcessFailed += (s, e) => { Program.Noter("Affichage : " + e.ProcessFailedKind); try { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) c.Reload(); } catch { } };
+                c.Navigate("https://" + Hote + "/index.html");
+            }
+            catch (Exception ex)
+            {
+                Program.Noter("Ouverture", ex);
+                MessageBox.Show(this, "La Bouée de secours n'a pas pu s'afficher.\r\n\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close();
+            }
+        }
+
+        async void Recu(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            string n = "0", rep;
+            try
+            {
+                var d = Moteur.Json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson);
+                Func<string, string> v = k => d.ContainsKey(k) && d[k] != null ? Convert.ToString(d[k]) : "";
+                n = Convert.ToInt32(d["n"]).ToString();
+                string quoi = v("quoi"), id = v("id"), p = v("p");
+                if (quoi == "ouvrir") rep = Lancer(id) ? "{\"ok\":true}" : Moteur.Echec("Windows n'a pas pu l'ouvrir.");
+                else if (quoi == "journal") { var f = Path.Combine(Program.Dossier, "journal.txt"); rep = Moteur.Json.Serialize(new { ok = true, dit = File.Exists(f) ? File.ReadAllText(f) : "" }); }
+                else if (quoi == "garder") { Garder(p); rep = "{\"ok\":true}"; }
+                else if (v("adm") == "1") rep = await Task.Run(() => _aide.Appeler(quoi, id, p));
+                else rep = await Task.Run(() => _moteur.Value.Appeler(quoi, id, p));
+            }
+            catch (Exception ex) { Program.Noter("Demande", ex); rep = Moteur.Echec("Une erreur est survenue.", ex.Message); }
+            try { _web.CoreWebView2.PostWebMessageAsJson("{\"n\":" + n + ",\"r\":" + rep + "}"); } catch { }
+        }
+
+        // Remontées pour l'équipe : gardées sur le PC en attendant le serveur.
+        static void Garder(string json) { try { File.WriteAllText(Path.Combine(Program.Dossier, "remontees.json"), json); } catch { } }
+
+        // ── ouvrir un endroit de Windows, un site ou un logiciel ──
+        static readonly HashSet<string> Permis = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "taskmgr.exe", "devmgmt.msc", "control.exe", "osk.exe", "calc.exe", "mspaint.exe", "notepad.exe", "cttune.exe", "winver.exe", "winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe", "joy.cpl", "rstrui.exe", "explorer.exe", "cleanmgr.exe" };
+        static bool Lancer(string u)
+        {
+            try
+            {
+                u = (u ?? "").Trim();
+                if (Regex.IsMatch(u, @"^(https?://|ms-settings:|ms-windows-store:|ms-contact-support:|ms-screenclip:|microsoft\.windows\.camera:)[^\s""]*$", RegexOptions.IgnoreCase))
+                { Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); return true; }
+                var m = Regex.Match(u, @"^explorer(?:\.exe)? (shell:[\w ]+)$");
+                if (m.Success) { Process.Start("explorer.exe", "\"" + m.Groups[1].Value + "\""); return true; }
+                m = Regex.Match(u, @"^control (/name Microsoft\.\w+(?: /page \w+)?|(?:desk|mmsys)\.cpl,,@?\w+)$");
+                if (m.Success) { Process.Start("control.exe", m.Groups[1].Value); return true; }
+                if (Permis.Contains(u)) { Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); return true; }
+                if (u == "OptiPC" || u == "SecureeTech PDF" || u == "SecureeTech Recovery") return Suite(u);
+            }
+            catch (Exception ex) { Program.Noter("Ouvrir " + u, ex); }
+            return false;
+        }
+        static bool Suite(string nom)
+        {
+            foreach (var r in new[] { Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonDesktopDirectory, Environment.SpecialFolder.DesktopDirectory })
+            {
+                var d = Environment.GetFolderPath(r);
+                if (!Directory.Exists(d)) continue;
+                string l = null;
+                try { l = Directory.GetFiles(d, nom + "*.lnk", SearchOption.AllDirectories).FirstOrDefault(); } catch { }
+                if (l != null) { Process.Start(new ProcessStartInfo(l) { UseShellExecute = true }); return true; }
+            }
+            return false;
+        }
+    }
+}
