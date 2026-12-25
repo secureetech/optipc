@@ -19,13 +19,40 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Compilation échouée" }
           New-Item -ItemType Directory -Force seul, resultat | Out-Null
           Copy-Item sortie/AgentVirtuel.exe seul/
-      - name: Contrôles et réparations
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1
       - name: Fenêtre
         if: always()
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/fenetre.ps1
+      - name: "Essai : lire"
+        if: always()
+        timeout-minutes: 15
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 lire
+      - name: "Essai : imprimante"
+        if: always()
+        timeout-minutes: 15
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 imprimante
+      - name: "Essai : reglages"
+        if: always()
+        timeout-minutes: 15
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 reglages
+      - name: "Essai : tb"
+        if: always()
+        timeout-minutes: 15
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 tb
+      - name: "Essai : fin"
+        if: always()
+        timeout-minutes: 15
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 fin
+      - name: "Essai : outils"
+        if: always()
+        timeout-minutes: 15
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 outils
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: resultat, path: resultat }

@@ -1,4 +1,4 @@
-# Ouvre la vraie fenêtre et la photographie.
+﻿# Ouvre la vraie fenêtre et la photographie.
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 $exe=(Resolve-Path seul/AgentVirtuel.exe).Path; $p=Start-Process $exe -PassThru; Start-Sleep 25
 function Photo($n){ $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$PWD\resultat\$n.png"); $g.Dispose(); $i.Dispose() }
