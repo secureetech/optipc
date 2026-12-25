@@ -1,0 +1,17 @@
+# Essai de la mise à jour d'un client, avec les installateurs signés déjà publiés.
+name: Essai de mise à jour
+on:
+  push:
+    paths: ["app/agent/essais/mise-a-jour.ps1", ".github/workflows/mise-a-jour.yml"]
+  workflow_dispatch:
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/mise-a-jour.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: resultat, path: resultat }
