@@ -91,7 +91,7 @@ function Tb-Ecrire($v){
     if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }
     $f=Join-Path (Tb-Profil) 'prefs.js'; Copy-Item -LiteralPath $f "$f.agent" -Force; $t=[IO.File]::ReadAllText($f).TrimEnd()+"`n"
     foreach($k in $v.Keys){ $x=$v[$k]; $w=if($x -is [string]){ '"'+$x+'"' }else{ ([string]$x).ToLower() }; $l="user_pref(`"$k`", $w);"; $re='(?m)^user_pref\("'+[regex]::Escape($k)+'",.*\);\r?$'; if([regex]::IsMatch($t,$re)){ $t=[regex]::Replace($t,$re,$l) }else{ $t+="$l`n" } }
-    [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding $false)); Start-Process thunderbird.exe -EA SilentlyContinue; Rep $true
+    [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding $false)); try{ Start-Process thunderbird.exe }catch{}; Rep $true
 }
 function Tb-Serveurs([string]$quoi){
     $x=Tb-Comptes (Tb-Profil); $v=@{}
@@ -120,8 +120,8 @@ $global:REP=@{
 t_ligne=@{u={ Tb-Ecrire @{'network.online'=$true;'offline.startup_state'=2} }}
 t_ent=@{u={ Tb-Serveurs 'ent' }}
 t_sor=@{u={ Tb-Serveurs 'sor' }}
-t_fant=@{u={ Get-Process thunderbird -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 2; Start-Process thunderbird.exe; Start-Sleep 5; Rep ([bool](Get-Process thunderbird -EA SilentlyContinue)) 'Thunderbird est rouvert.' }}
-t_plante=@{u={ if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }; $d=Tb-Profil; foreach($f in 'global-messages-db.sqlite'){ $x=Join-Path $d $f; if(Test-Path $x){ Move-Item -LiteralPath $x "$x.agent" -Force } }; $c=Join-Path ($d -replace [regex]::Escape($env:APPDATA),$env:LOCALAPPDATA) 'startupCache'; if(Test-Path $c){ Remove-Item $c -Recurse -Force -EA SilentlyContinue }; Start-Process thunderbird.exe; $x=Rep $true "L'index est à neuf. Thunderbird le refait tout seul : la recherche sera complète dans une heure environ. Vos mails n'ont pas bougé."; $x.vu=$true; $x }}
+t_fant=@{u={ Get-Process thunderbird -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 2; try{ Start-Process thunderbird.exe }catch{}; Start-Sleep 5; Rep ([bool](Get-Process thunderbird -EA SilentlyContinue)) 'Thunderbird est rouvert.' }}
+t_plante=@{u={ if(-not (Tb-Fermer)){ return Rep $false 'Fermez Thunderbird, puis recommencez.' }; $d=Tb-Profil; foreach($f in 'global-messages-db.sqlite'){ $x=Join-Path $d $f; if(Test-Path $x){ Move-Item -LiteralPath $x "$x.agent" -Force } }; $c=Join-Path ($d -replace [regex]::Escape($env:APPDATA),$env:LOCALAPPDATA) 'startupCache'; if(Test-Path $c){ Remove-Item $c -Recurse -Force -EA SilentlyContinue }; try{ Start-Process thunderbird.exe }catch{}; $x=Rep $true "L'index est à neuf. Thunderbird le refait tout seul : la recherche sera complète dans une heure environ. Vos mails n'ont pas bougé."; $x.vu=$true; $x }}
 d_err=@{a={ $x=Disque-Verifier; $x.vu=$true; $x }}
 i_serv=@{a={ Rep (Service-Relancer 'Spooler') }}
 i_file=@{a={ Rep (File-Vider) }}

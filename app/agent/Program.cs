@@ -104,7 +104,7 @@ namespace AgentVirtuel
             using (var m = new Moteur(Array.IndexOf(demandes, "ADMIN") >= 0))
                 foreach (var d in demandes.Where(d => d != "ADMIN"))
                 {
-                    var p = d.Split(new[] { ':' }, 3); var t = System.Diagnostics.Stopwatch.StartNew();
+                    var p = d.Split(new[] { '|' }, 3); var t = System.Diagnostics.Stopwatch.StartNew();
                     w.WriteLine(p[0] + " " + p[1] + " " + t.ElapsedMilliseconds + "ms " + m.Appeler(p[0], p[1], p.Length > 2 ? p[2] : "") + " (" + t.ElapsedMilliseconds + " ms)"); w.Flush();
                 }
         }
