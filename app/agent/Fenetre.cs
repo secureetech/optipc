@@ -38,7 +38,8 @@ namespace AgentVirtuel
         }
 
         // Cliquer sur la bouée ouvre l'agent ; recliquer le range en bas de l'écran.
-        public void Basculer() { if (WindowState != FormWindowState.Minimized && Visible && DateTime.Now - _perdu < TimeSpan.FromSeconds(4)) { WindowState = FormWindowState.Minimized; return; } Montrer(); }
+        public void Basculer() { if (GetForegroundWindow() == Handle) { WindowState = FormWindowState.Minimized; return; } if (WindowState != FormWindowState.Minimized && Visible && DateTime.Now - _perdu < TimeSpan.FromSeconds(4)) { WindowState = FormWindowState.Minimized; return; } Montrer(); }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         DateTime _perdu = DateTime.Now;
         protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); _perdu = DateTime.Now; }
         public void Montrer()
@@ -126,12 +127,24 @@ namespace AgentVirtuel
                 if (quoi == "pret") { Base.Prete(); Base.Chercher(); return; }
                 if (quoi == "ouvrir") rep = Lancer(id) ? "{\"ok\":true}" : Moteur.Echec("Windows n'a pas pu l'ouvrir.");
                 else if (quoi == "journal") { var f = Path.Combine(Program.Dossier, "journal.txt"); rep = Moteur.Json.Serialize(new { ok = true, dit = File.Exists(f) ? File.ReadAllText(f) : "" }); }
+                else if (quoi == "bouee") { if (id == "montrer" || id == "cacher") Bouee.Regler(id == "montrer"); rep = Moteur.Json.Serialize(new { ok = true, cachee = Bouee.Cachee }); }
+                else if (quoi == "suite") rep = await Task.Run(() => Suites(id, p));
                 else if (quoi == "garder") { Garder(p); rep = "{\"ok\":true}"; }
                 else if (v("adm") == "1") rep = await Task.Run(() => _aide.Appeler(quoi, id, p));
                 else rep = await Task.Run(() => _moteur.Value.Appeler(quoi, id, p));
             }
             catch (Exception ex) { Program.Noter("Demande", ex); rep = Moteur.Echec("Une erreur est survenue.", ex.Message); }
             try { _web.CoreWebView2.PostWebMessageAsJson("{\"n\":" + n + ",\"r\":" + rep + "}"); } catch { }
+        }
+
+        // Les autres logiciels SecureeTech : liste, ouverture, et message de temps en temps (voir Promo.cs).
+        static string Suites(string id, string p)
+        {
+            Func<SecureeTech.Commun.Logiciel, object> v = x => new { id = x.Id, nom = x.Nom, court = x.Court, titre = x.Titre, texte = SecureeTech.Commun.Promo.Texte(x), bouton = SecureeTech.Commun.Promo.Bouton(x), url = SecureeTech.Commun.Promo.Adresse(x, "agent"), installe = x.Installe, image = Convert.ToBase64String(Program.Ressource("suite." + x.Id + ".png")) };
+            if (id == "liste") return Moteur.Json.Serialize(new { ok = true, l = SecureeTech.Commun.Promo.Autres("agent").Select(v).ToArray() });
+            if (id == "message") { var x = SecureeTech.Commun.Promo.Choisir("agent", p.Contains("true")); return Moteur.Json.Serialize(new { ok = true, m = x == null ? null : v(x) }); }
+            if (id.StartsWith("vu-")) return Moteur.Json.Serialize(new { ok = SecureeTech.Commun.Promo.Afficher(id.Substring(3)) });
+            return Moteur.Json.Serialize(new { ok = SecureeTech.Commun.Promo.Lancer(id, "agent") });
         }
 
         // Remontées pour l'équipe : gardées sur le PC en attendant le serveur.

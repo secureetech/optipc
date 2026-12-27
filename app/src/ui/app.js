@@ -1302,7 +1302,7 @@ function _setProUI(info){
 function renderPlanCompare(){
   const el=$('plan-compare'); if(!el)return;
   const free=[['Analyse complète de l’ordinateur',1],['Nettoyage de la moitié des fichiers inutiles',1],['Espace disque : 500 Mo par nettoyage',1],['État des disques et liste des appareils du réseau',1],['3 désinstallations par mois, 2 programmes retirés du démarrage',1],['Détection des virus et logiciels espions',1],['Suppression et quarantaine des menaces',0],['Nettoyage avancé, Windows.old et registre',0],['Nettoyage automatique planifié',0],['Réparations par l’Agent virtuel',0],['Mises à jour des logiciels en un clic',0],['Assistance prioritaire par e-mail',0]];
-  const prem=[['Tout ce que contient la version gratuite',0],['Supprime réellement les menaces détectées',1],['Quarantaine réversible : zéro risque de fausse alerte',1],['Espace disque sans limite + nettoyage avancé',1],['Nettoyage automatique : PC propre sans y penser',1],['L’Agent virtuel répare à votre place',1],['Mises à jour des logiciels en un clic',1],['Rapport technicien en PDF',1],['Assistance prioritaire par e-mail',1]];
+  const prem=[['Tout ce que contient la version gratuite',0],['Supprime réellement les menaces détectées',1],['Quarantaine réversible : zéro risque de fausse alerte',1],['Espace disque sans limite + nettoyage avancé',1],['Nettoyage automatique : PC propre sans y penser',1],['Mises à jour des logiciels en un clic',1],['Rapport technicien en PDF',1],['Assistance prioritaire par e-mail',1]];
   el.innerHTML='<div class="cmp-wrap">'
     +'<div class="cmp-col"><div class="cmp-head">Gratuit'+(_isPro?'':' <span class="cmp-badge-cur">Votre version</span>')+'</div><div class="cmp-sub">Pour voir ce qui ne va pas et faire le ménage de base.</div><div class="cmp-price" style="color:var(--dim)">0 €<small>Sans limite de durée, sans publicité</small></div><ul class="cmp-list">'+free.map(f=>'<li class="cmp-li'+(f[1]?'':' no')+'"><span>'+(f[1]?'✅':'🔒')+'</span><span>'+esc(f[0])+'</span></li>').join('')+'</ul>'
     +(_isPro?'<button class="cmp-cta ghost" onclick="revokeLicense()">Revenir à la version gratuite</button>':'<button class="cmp-cta ghost" disabled>Version actuelle</button>')+'</div>'
@@ -1362,7 +1362,7 @@ window.onload=async()=>{
   try{ const c=await API.get('/api/consent',30000); ok=!!(c&&c.accepted&&c.version===CONSENT_VERSION); }catch(e){ ok=true; }
   if(!ok)setTimeout(showConsentGate,300); else if(!_isPro)setTimeout(()=>{ if(_trialAvailable())firstLaunchOffer(); else showWelcomeOnce(); },2500);
   pollPerf(); loadScheduleStatus(); loadNotifSetting();
-  loadSuite(); setTimeout(checkWeekly,6000);
+  loadSuite(); setTimeout(checkWeekly,6000); setTimeout(checkPromo,20000);
   veilleEntretien(); window.addEventListener('focus',veilleEntretien); document.addEventListener('visibilitychange',()=>{ if(!document.hidden)veilleEntretien(); });
   setTimeout(checkEntretien,2500); setInterval(checkEntretien,5000);
   loadHomeStatus();
@@ -1451,7 +1451,21 @@ function installExtension(){ closeWeekly(); ouvrirLien(EXT_URL); }
 async function loadSuite(){
   try{
     const d=await API.get('/api/suite',20000); if(!d)return;
-    ['pdf','recovery','extension'].forEach(id=>{ const c=$('suite-'+id); if(c)c.classList.toggle('is-installed',!!d[id]); });
+    ['agent','pdf','recovery','extension'].forEach(id=>{ const c=$('suite-'+id); if(c)c.classList.toggle('is-installed',!!d[id]); });
+  }catch(e){}
+}
+/* Un autre logiciel SecureeTech, au plus toutes les deux semaines (27/12/2026) */
+let _promo=null;
+function fermerPromo(){ $('promo').hidden=true; }
+async function checkPromo(){
+  if(_isPro||document.hidden||!$('promo').hidden)return;
+  if(document.querySelector('.ov.show,#pro-gate-ov.show,#trial-ov.show,#trialx-ov.show,#consent-ov.show,#welcome-ov.show')){ setTimeout(checkPromo,60000); return; }
+  try{
+    const x=await API.post('/api/promo',{},20000); if(!x||!x.id)return;
+    const v=await API.post('/api/promo/vu',{id:x.id},10000); if(!v||!v.ok)return;
+    $('promo-img').src={agent:'agent.png',pdf:'suite-pdf.png',recovery:'suite-recovery.png'}[x.id]||'logo.png';
+    $('promo-t').textContent=x.titre; $('promo-d').textContent=x.texte; $('promo-go').textContent=x.bouton; $('promo-go').onclick=()=>{ ouvrirLien(x.url); fermerPromo(); };
+    $('promo').hidden=false;
   }catch(e){}
 }
 async function openSuiteApp(id){
@@ -1482,7 +1496,7 @@ async function checkWeekly(){
   finally{ _weekBusy=false; }
 }
 function closeWeekly(){ const o=$('week-ov'); if(o&&o.classList.contains('show')){ o.classList.remove('show'); API.post('/api/weekly/seen',{},10000).catch(()=>{}); } }
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkWeekly(); loadSuite(); } });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkWeekly(); loadSuite(); setTimeout(checkPromo,15000); } });
 
 /* ── Navigateurs détournés ─────────────────────────────────────────── */
 function renderBrowserHijack(d){

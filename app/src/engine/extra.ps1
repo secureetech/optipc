@@ -1295,7 +1295,8 @@ function Get-OptiSecureeTechSuite {
     # Logiciels SecureeTech installes sur ce PC (registre de desinstallation de Windows).
     $known = @(
         @{ id='pdf';      match='^SecureeTech PDF' },
-        @{ id='recovery'; match='^SecureeTech Recovery' }
+        @{ id='recovery'; match='^SecureeTech Recovery' },
+        @{ id='agent';    match='^Agent virtuel' }
     )
     $res = @{ extension = (Test-OptiExtensionInstalled) }
     foreach($k in $known){ $res[$k.id] = $false }
@@ -1309,14 +1310,8 @@ function Get-OptiSecureeTechSuite {
 }
 
 function Open-OptiSecureeTechApp([string]$id){
-    # Ouvre un logiciel SecureeTech installe (liste fermee : pdf, recovery).
-    if($id -eq 'agent'){
-        # Agent virtuel : livre dans le dossier d'OptiPC, lance sans droits administrateur via l'Explorateur.
-        $a = Join-Path ([AppDomain]::CurrentDomain.BaseDirectory) 'AgentVirtuel.exe'
-        if(-not (Test-Path -LiteralPath $a)){ return @{ok=$false;msg='Logiciel introuvable'} }
-        try{ Start-Process 'explorer.exe' -ArgumentList ('"' + $a + '"'); return @{ok=$true} }catch{ return @{ok=$false;msg=$_.Exception.Message} }
-    }
-    $match = @{ pdf='^SecureeTech PDF'; recovery='^SecureeTech Recovery' }[$id]
+    # Ouvre un logiciel SecureeTech installe (liste fermee : pdf, recovery, agent).
+    $match = @{ pdf='^SecureeTech PDF'; recovery='^SecureeTech Recovery'; agent='^Agent virtuel' }[$id]
     if(-not $match){ return @{ok=$false} }
     $keys = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')
     foreach($k in $keys){
@@ -1331,6 +1326,13 @@ function Open-OptiSecureeTechApp([string]$id){
         }catch{ return @{ok=$false;msg=$_.Exception.Message} }
     }
     @{ok=$false;msg='Logiciel introuvable'}
+}
+
+# Un message au plus toutes les deux semaines, tous logiciels confondus, et jamais avec Premium ni pendant l'essai (Promo.cs).
+function Get-OptiPromo {
+    $x = [SecureeTech.Commun.Promo]::Choisir('optipc', [bool](Test-IsPro))
+    if(-not $x){ return @{} }
+    @{ id=$x.Id; titre=$x.Titre; texte=[SecureeTech.Commun.Promo]::Texte($x); bouton=[SecureeTech.Commun.Promo]::Bouton($x); url=[SecureeTech.Commun.Promo]::Adresse($x,'optipc') }
 }
 
 function Get-OptiWeeklyFile { Join-Path (Get-OptiDataDir) 'weekly.json' }

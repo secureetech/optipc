@@ -33,6 +33,9 @@ namespace AgentVirtuel
             if (e0 >= 0 && e0 + 1 < args.Length) { Essai(args[e0 + 1], args.Skip(e0 + 2).ToArray()); return; }
 #endif
 
+            if (args.Contains("-maj")) { try { Maj.Lancer(); } catch (Exception ex) { Noter("Mise à jour", ex); } return; }
+            if (args.Contains("-bouee")) { Bouee.Lancer(); return; }
+
             Extraire();
             bool premier;
             using (var mutex = new Mutex(true, "Local\\AgentVirtuel_Instance", out premier))
@@ -46,8 +49,9 @@ namespace AgentVirtuel
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += (s, e) => Noter("Fenêtre", e.Exception);
+                var ouvert = Maj.Signaler();
                 Demarrer();
-                GC.KeepAlive(mutex);
+                GC.KeepAlive(ouvert); GC.KeepAlive(mutex);
             }
         }
 

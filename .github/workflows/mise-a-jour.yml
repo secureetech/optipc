@@ -1,8 +1,6 @@
 # Essai de la mise à jour d'un client, avec les installateurs signés déjà publiés.
 name: Essai de mise à jour
 on:
-  push:
-    paths: ["app/agent/essais/mise-a-jour.ps1", ".github/workflows/mise-a-jour.yml"]
   workflow_dispatch:
 jobs:
   essai:

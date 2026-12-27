@@ -191,6 +191,8 @@ function Invoke-OptiRoute([string]$path, [string]$method, [string]$bodyText, [st
             "^/api/weekly$"          { $r = Get-OptiWeeklyLast; break }
             "^/api/weekly/seen$"     { $r = Set-OptiWeeklySeen; break }
             "^/api/suite$"           { $r = Get-OptiSecureeTechSuite; break }
+            "^/api/promo$"           { $r = Get-OptiPromo; break }
+            "^/api/promo/vu$"        { $r = @{ok=[SecureeTech.Commun.Promo]::Afficher([string]$b.id)}; break }
             "^/api/suite/open$"      { $r = Open-OptiSecureeTechApp ([string]$b.id); break }
             "^/api/activity$"        { $r = Send-OptiActivity ([string]$b.items_json); break }
             default                  { $status = 404; $r = @{error="Not found"} }

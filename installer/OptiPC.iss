@@ -11,14 +11,9 @@
 #define AppPublisher "H2OCONSULTING - FZCO (SecureeTech)"
 #define AppURL       "https://secureetech.com/logiciel-optimisation-pc/"
 #define AppExe       "OptiPC.exe"
-#if FileExists(AddBackslash(SourcePath) + "..\build\AgentVirtuel.exe")
-  #define AgentInclus "True"
-#else
-  #define AgentInclus "False"
-#endif
 
 [Setup]
-; Windows rafraîchit ses icônes à la fin de l'installation (nouveau logo de l'Agent virtuel, 27/12/2026)
+; Windows rafraîchit ses icônes à la fin de l'installation
 ChangesAssociations=yes
 ; Meme AppId que la V1 : Windows voit une mise a jour, pas un second logiciel.
 AppId={{8E5B2C41-7D3A-4F6B-9A1E-3C7D5F20B914}
@@ -63,16 +58,19 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDesc
 ; Cross-promo opt-in : propose (sans jamais imposer) les autres logiciels gratuits SecureeTech.
 ; Cases DÉCOCHÉES par défaut (Flags: unchecked). En installation silencieuse (mises à jour
 ; automatiques d'OptiPC), elles restent décochées, donc rien n'est téléchargé ni installé.
-Name: "installpdf"; Description: "Installer aussi SecureeTech PDF — lire, modifier et signer vos PDF (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked
-Name: "installrecovery"; Description: "Installer aussi SecureeTech Recovery — retrouver des fichiers supprimés (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked
+Name: "installpdf"; Description: "Installer aussi SecureeTech PDF — lire, modifier et signer vos PDF (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansPdf
+Name: "installrecovery"; Description: "Installer aussi SecureeTech Recovery — retrouver des fichiers supprimés (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansRecovery
+Name: "installagent"; Description: "Installer aussi l'Agent virtuel — trouver les pannes et vous guider (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansAgent
+
+[Dirs]
+; Dates des messages « autres logiciels », communes a tous les logiciels SecureeTech : jamais plus d'un message toutes les deux semaines.
+Name: "{commonappdata}\SecureeTech\Messages"; Permissions: users-modify
 
 [Files]
 Source: "..\build\OptiPC.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\OptiPC.exe.config"; DestDir: "{app}"; Flags: ignoreversion
 ; Lanceur sans droits inscrit dans la cle Run (visible dans Gestionnaire des taches > Demarrage)
 Source: "..\build\OptiPCDemarrage.exe"; DestDir: "{app}"; Flags: ignoreversion
-; Agent virtuel SecureeTech (25/12/2026) : assistant de depannage, livre avec OptiPC. Absent si le workflow ne l'a pas compile.
-Source: "..\build\AgentVirtuel.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "OptiPC.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Moteur d'affichage de Windows (WebView2) : installe seulement s'il manque.
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
@@ -98,9 +96,6 @@ Type: files; Name: "{app}\ui.html"
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{group}\Désinstaller {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
-Name: "{group}\Agent virtuel SecureeTech"; Filename: "{app}\AgentVirtuel.exe"; Comment: "Un souci avec l'ordinateur ? Cliquez ici."; Check: AgentPresent
-; La bouee sur le Bureau : posee une seule fois. Si le client l'enleve, les mises a jour ne la remettent pas.
-Name: "{commondesktop}\Agent virtuel SecureeTech"; Filename: "{app}\AgentVirtuel.exe"; Comment: "Un souci avec l'ordinateur ? Cliquez ici."; Check: AgentPremiereFois
 
 ; Le demarrage automatique (tache planifiee "OptiPC" -AuDemarrage) est cree ici, par
 ; l'installateur qui a deja les droits administrateur, y compris lors des mises a jour
@@ -114,7 +109,6 @@ Filename: "{app}\{#AppExe}"; Description: "Lancer {#AppName}"; Flags: nowait pos
 Filename: "{app}\{#AppExe}"; Flags: nowait runascurrentuser; Check: WizardSilent
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM AgentVirtuel.exe"; Flags: runhidden; RunOnceId: "KillAgent"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#AppExe}"; Flags: runhidden; RunOnceId: "KillOptiPC"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM OptiPCDemarrage.exe"; Flags: runhidden; RunOnceId: "KillLanceur"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""OptiPC"" /F"; Flags: runhidden; RunOnceId: "DelTask"
@@ -124,6 +118,17 @@ Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\SOFTWARE\Microsoft\Windows
 Type: filesandordirs; Name: "{commonappdata}\OptiPC"
 
 [Code]
+{ Un logiciel SecureeTech deja present n'est pas propose. }
+function Present(const Id: String): Boolean;
+begin
+  Result := RegKeyExists(HKLM64, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Id + '_is1') or
+            RegKeyExists(HKLM32, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Id + '_is1');
+end;
+function SansAgent(): Boolean; begin Result := not Present('{5D0A7C1E-93B4-4E0B-8B1C-6A41F2C7D9A3}'); end;
+function SansOptiPC(): Boolean; begin Result := not Present('{8E5B2C41-7D3A-4F6B-9A1E-3C7D5F20B914}'); end;
+function SansPdf(): Boolean; begin Result := not Present('{6E2C1B4A-8D3F-4F0B-9C7E-5A1D2E3F4B60}'); end;
+function SansRecovery(): Boolean; begin Result := not Present('{B3F5A2C8-61D4-4E7A-9C2B-7D18E0A4F5C3}'); end;
+
 function NeedsWebView2(): Boolean;
 var
   V: String;
@@ -133,16 +138,6 @@ begin
   else if RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', V) and (V <> '') and (V <> '0.0.0.0') then Result := False;
 end;
 
-function AgentPresent(): Boolean;
-begin
-  Result := {#AgentInclus};
-end;
-
-function AgentPremiereFois(): Boolean;
-begin
-  Result := AgentPresent() and not RegValueExists(HKLM, 'SOFTWARE\SecureeTech\OptiPC', 'AgentBureau');
-end;
-
 procedure StopOptiPC();
 var
   Code: Integer;
@@ -150,7 +145,6 @@ begin
   { Fermer OptiPC (V1 ou 2.0) s'il tourne, sinon OptiPC.exe est verrouille }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM OptiPC.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM OptiPCDemarrage.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM AgentVirtuel.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1000);
 end;
 
@@ -198,17 +192,42 @@ begin
     Exec(Dest, '', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
 end;
 
+{ Depuis la 2.4.3, l'Agent virtuel est un logiciel a part. Les clients qui l'avaient recu avec OptiPC (2.4.0 a 2.4.2) le gardent :
+  son propre installateur prend la place de l'ancienne copie. Sans Internet, on ne touche a rien : ce sera fait a la mise a jour suivante. }
+procedure SeparerAgent();
+var
+  Code: Integer;
+begin
+  if not FileExists(ExpandConstant('{app}\AgentVirtuel.exe')) then Exit;
+  if SansAgent() then
+  begin
+    try
+      DownloadTemporaryFile('https://api.secureetech.com/v1/agent/download', 'AgentVirtuel-Setup.exe', '', nil);
+      Exec(ExpandConstant('{tmp}\AgentVirtuel-Setup.exe'), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    except
+      Log('OptiPC : Agent virtuel non separe : ' + GetExceptionMessage);
+    end;
+  end;
+  if SansAgent() then Exit;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /FI "IMAGENAME eq AgentVirtuel.exe" /FI "WINDOWTITLE eq Agent virtuel SecureeTech"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  DeleteFile(ExpandConstant('{app}\AgentVirtuel.exe'));
+  DeleteFile(ExpandConstant('{group}\Agent virtuel SecureeTech.lnk'));
+  DeleteFile(ExpandConstant('{commondesktop}\Agent virtuel SecureeTech.lnk'));
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
-    if AgentPresent() then RegWriteStringValue(HKLM, 'SOFTWARE\SecureeTech\OptiPC', 'AgentBureau', '1');
+    SeparerAgent();
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall');
     { Jamais pendant une mise a jour silencieuse d'OptiPC. }
     if not WizardSilent then
     begin
+      if WizardIsTaskSelected('installagent') then
+        InstallerCompagnon('https://api.secureetech.com/v1/agent/download', 'AgentVirtuel-Setup.exe', 'Agent virtuel');
       if WizardIsTaskSelected('installpdf') then
         InstallerCompagnon('https://api.secureetech.com/v1/pdf/download', 'SecureeTechPDF-Setup.exe', 'SecureeTech PDF');
       if WizardIsTaskSelected('installrecovery') then

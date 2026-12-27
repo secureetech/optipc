@@ -839,3 +839,4 @@ body.opti-idle .orbit,body.opti-idle .o-ring,body.opti-idle .halo,body.opti-idle
 .wg-ev.warn{border-color:rgba(var(--orange-rgb),.4);background:var(--warn-bg)}
 .wg-ev .wg-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .wg-card.off .wg-list{opacity:.55}
+#promo{position:fixed;right:22px;bottom:22px;z-index:8500;display:flex;gap:14px;width:min(400px,calc(100vw - 44px));padding:18px;border-radius:16px;background:var(--card);color:var(--text);border:1px solid var(--border);box-shadow:0 18px 50px rgba(0,0,0,.35);animation:fadeIn .2s}#promo[hidden]{display:none}#promo img{flex:none}#promo b{display:block;font-size:16px;margin-right:26px}#promo p{margin:4px 0 12px;font-size:14px;line-height:1.5;color:var(--dim)}

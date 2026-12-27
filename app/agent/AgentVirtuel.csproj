@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Agent virtuel SecureeTech : l'assistant de dépannage livré avec OptiPC. Programme séparé, sans droits administrateur. -->
+  <!-- Agent virtuel SecureeTech : l'assistant de dépannage, installé à part. Programme sans droits administrateur. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net472</TargetFramework>
@@ -9,7 +9,7 @@
     <RootNamespace>AgentVirtuel</RootNamespace>
     <ApplicationIcon>agent.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <Company>H2OCONSULTING - FZCO</Company>
     <Product>Agent virtuel SecureeTech</Product>
     <AssemblyTitle>Agent virtuel SecureeTech</AssemblyTitle>
@@ -34,6 +34,8 @@
     <EmbeddedResource Include="moteur\*.ps1" LogicalName="moteur/%(Filename)%(Extension)" />
     <EmbeddedResource Include="ui\base.version" LogicalName="base.version" />
     <EmbeddedResource Include="agent.ico" LogicalName="agent.ico" />
+    <EmbeddedResource Include="bouee.png" LogicalName="bouee.png" />
+    <EmbeddedResource Include="commun\*.png" LogicalName="suite.%(Filename).png" />
   </ItemGroup>
   <Target Name="EmbedWebView2" BeforeTargets="PrepareForBuild">
     <PropertyGroup><WV2Dir>$(NuGetPackageRoot)microsoft.web.webview2/1.0.2903.40/</WV2Dir></PropertyGroup>

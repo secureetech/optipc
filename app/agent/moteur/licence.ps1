@@ -1,5 +1,5 @@
 # ===== Licence de l'Agent virtuel. Les réparations automatiques demandent une clé « Agent virtuel »,
-# une clé OptiPC Premium active sur ce PC, ou une clé « tous logiciels ». Diagnostic et conseils restent gratuits.
+# ou une clé « tous logiciels ». Diagnostic et conseils restent gratuits.
 # Les fonctions ci-dessous (lecture et contrôle du jeton signé) sont recopiées d'OptiPC : app/src/engine/functions.ps1.
 function Get-OptiPCPubKeySpki {
     # Cle PUBLIQUE de H2OCONSULTING - FZCO (format standard SPKI/X.509, celle
@@ -318,18 +318,18 @@ function Invoke-OptiPCWeb($url, $method, $bodyObj, $timeoutSec) {
         @{ ok = $false; status = $code; error = $ex.Message; server = $srvMsg; serverMessage = $human }
     }
 }
-$global:VERSION='1.0.2'
+$global:VERSION='1.1.0'
 function Get-OptiPCVersion { $global:VERSION }
 function Licence-Racine { if($env:AGENT_LAD){ $env:AGENT_LAD } else { $env:LOCALAPPDATA } }
 function Get-LicenseTokenFile { $global:JETON }
 function Licence-Etat {
     if([AgentVirtuel.Win]::Essai -and $env:AGENT_ESSAI -eq '1'){ return @{ok=$true;pro=$true;par='essai'} }
     $r=Licence-Racine
-    foreach($x in @(@('agent',"$r\AgentVirtuel\licence.jeton"),@('optipc',"$r\OptiPC\license.token"))){
-        $global:JETON=$x[1]; if(-not (Test-Path $x[1])){ continue }
-        $t=Read-OptiPCToken; $prod=[string]$t.payload.prod
-        # Un jeton d'un autre logiciel (PDF, Recovery) ne vaut rien ici.
-        if($t.valid -and (($x[0] -eq 'agent' -and $prod -eq 'agent') -or ($x[0] -eq 'optipc' -and $prod -in '','optipc'))){ return @{ok=$true;pro=$true;par=$x[0];fin=([DateTimeOffset]::FromUnixTimeSeconds([long]$t.payload.exp).LocalDateTime.ToString('dd/MM/yyyy'))} }
+    # L'Agent virtuel a sa propre clé : un jeton d'un autre logiciel ne vaut rien ici.
+    $global:JETON="$r\AgentVirtuel\licence.jeton"
+    if(Test-Path $global:JETON){
+        $t=Read-OptiPCToken
+        if($t.valid -and [string]$t.payload.prod -eq 'agent'){ return @{ok=$true;pro=$true;par='agent';fin=([DateTimeOffset]::FromUnixTimeSeconds([long]$t.payload.exp).LocalDateTime.ToString('dd/MM/yyyy'))} }
     }
     @{ok=$true;pro=$false;offre=[bool](Offre-Libre)}
 }
@@ -355,10 +355,18 @@ function Licence-Activer([string]$cle){
     $m=[string]$r.data.error; if(-not $m){ $m=[string]$r.serverMessage }; if(-not $m -or $m -match '^\w+$'){ $m=if([int]$r.status -gt 0){ "Cette clé est refusée. Vérifiez-la, ou écrivez à support@secureetech.com." }else{ "Je n'arrive pas à joindre SecureeTech. Vérifiez Internet, puis réessayez." } }
     Rep $false $m
 }
+# Clés OptiPC d'avant la séparation, et clés « tous logiciels » : le serveur donne le jeton de l'Agent virtuel, une demande par jour.
+function Licence-Comprise {
+    $r=Licence-Racine; $o="$r\OptiPC\license.token"; $v="$r\AgentVirtuel\comprise.txt"
+    if(-not (Test-Path $o) -or ((Test-Path $v) -and (Get-Item $v).LastWriteTime -gt (Get-Date).AddDays(-1))){ return }
+    $w=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+'/v1/agent/heartbeat') 'POST' @{token=[IO.File]::ReadAllText($o).Trim();app_version=$global:VERSION} 20
+    [void][IO.Directory]::CreateDirectory("$r\AgentVirtuel"); if([int]$w.status -gt 0 -or $w.ok){ [IO.File]::WriteAllText($v,'') }
+    if($w.ok -and $w.data.token){ [IO.File]::WriteAllText("$r\AgentVirtuel\licence.jeton",[string]$w.data.token) }
+}
 # Renouvellement discret, tous les trois jours.
 function Licence-Renouveler {
     if((Offre-Lire) -eq 'finie' -and (Offre-Serveur $true).ok){ Offre-Ecrire 'finie envoyee' }
-    $f="$(Licence-Racine)\AgentVirtuel\licence.jeton"; if(-not (Test-Path $f) -or (Get-Item $f).LastWriteTime -gt (Get-Date).AddDays(-3)){ return Licence-Etat }
+    $f="$(Licence-Racine)\AgentVirtuel\licence.jeton"; if(-not (Test-Path $f) -or (Get-Item $f).LastWriteTime -gt (Get-Date).AddDays(-3)){ $e=Licence-Etat; if(-not $e.pro){ Licence-Comprise; $e=Licence-Etat }; return $e }
     $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+'/v1/agent/heartbeat') 'POST' @{token=[IO.File]::ReadAllText($f).Trim();app_version=$global:VERSION} 20
     if($r.ok -and $r.data.token){ [IO.File]::WriteAllText($f,[string]$r.data.token) } elseif($r.data.revoked){ Remove-Item $f -Force -EA SilentlyContinue }
     Licence-Etat
