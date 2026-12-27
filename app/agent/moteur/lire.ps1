@@ -10,7 +10,7 @@ base = {
     $r.mem=[int](100*(1-$o.FreePhysicalMemory/$o.TotalVisibleMemorySize)); $r.cpu=[int](Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average
     try{ $r.dsk=[int][math]::Min(100,(Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'").PercentDiskTime) }catch{ $r.dsk=0 }
     $r.lance = @(Demarrages | Where-Object { $_.actif }).Count
-    try{ $d=@(Get-PhysicalDisk -EA Stop); if($d.Count){ $vu+='sante'; $r.disqueOK=[int](-not @($d|Where-Object{ [string]$_.HealthStatus -in 'Warning','Unhealthy' }).Count) } }catch{}
+    try{ $d=@(Disques-Etat $false); if($d.Count){ $vu+='sante'; $p=Disque-Pire $d; $r.disqueOK=[int](-not $p); if($p){ $txt.sante=if($p.niv -eq 'changer'){@{t='Le disque est à changer';d="La raison : $($p.pourquoi). Copiez vos photos et vos papiers dès aujourd'hui sur un autre disque, puis faites-le remplacer."}}else{@{t='Le disque est à surveiller';d="La raison : $($p.pourquoi). Faites une copie de vos fichiers importants, puis contrôlez-le à fond."}} }; $w=@($d|Where-Object{ $_.win })[0]; if($w -and $w.type){ $vu+='l_ssd'; $r.ssd=$w.type } } }catch{}
     try{ $a=@(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -EA Stop); if($a.Count){ $vu+='av'; $r.av=[int]([bool]@($a|Where-Object{ ($_.productState -band 0x1000) -ne 0 }).Count) } }catch{}
     try{ $q=[Net.WebRequest]::Create('http://www.msftconnecttest.com/connecttest.txt'); $q.Timeout=4000; $x=$q.GetResponse(); $e=[math]::Abs(([DateTime]::UtcNow-[DateTime]::Parse($x.Headers['Date'],[Globalization.CultureInfo]::InvariantCulture).ToUniversalTime()).TotalSeconds); $x.Close(); $vu+='heure'; $r.heure=[int]($e -lt 150) }catch{}
     $pl=@(Bureau-Parti | Where-Object { $_.TimeCreated -gt (Get-Date).AddDays(-7) } | Group-Object { [string]$_.Properties[0].Value } | Sort-Object Count -Descending)
@@ -153,7 +153,10 @@ pil = {
 }
 }
 function Demarrages {
-    $l=@(); foreach($h in 'HKCU:','HKLM:'){ foreach($s in @(@('SOFTWARE\Microsoft\Windows\CurrentVersion\Run','Run'),@('SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run','Run32'))){ $k=Get-Item "$h\$($s[0])" -EA SilentlyContinue; if($k){ $ap="$h\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\$($s[1])"; foreach($n in $k.GetValueNames()){ if($n){ $e=Reg-Lire $ap $n; $l+=@{n=$n;c=[string]$k.GetValue($n);ap=$ap;actif=-not ($e -is [byte[]] -and ($e[0] -band 1))} } } } } }; $l
+    $l=@(); foreach($h in 'HKCU:','HKLM:'){ foreach($s in @(@('SOFTWARE\Microsoft\Windows\CurrentVersion\Run','Run'),@('SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run','Run32'))){ $k=Get-Item "$h\$($s[0])" -EA SilentlyContinue; if($k){ $ap="$h\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\$($s[1])"; foreach($n in $k.GetValueNames()){ if($n){ $e=Reg-Lire $ap $n; $l+=@{n=$n;c=[string]$k.GetValue($n);ap=$ap;actif=-not ($e -is [byte[]] -and ($e[0] -band 1))} } } } } }
+    $sh=$null; foreach($z in @(@('HKCU:',[Environment]::GetFolderPath('Startup')),@('HKLM:',[Environment]::GetFolderPath('CommonStartup')))){ if(-not $z[1] -or -not (Test-Path $z[1])){ continue }; $ap="$($z[0])\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+        foreach($f in @(Get-ChildItem $z[1] -Filter *.lnk -File -EA SilentlyContinue)){ if(-not $sh){ $sh=New-Object -ComObject WScript.Shell }; $c=''; try{ $q=$sh.CreateShortcut($f.FullName); $c="$($q.TargetPath) $($q.Arguments)".Trim() }catch{}; $e=Reg-Lire $ap $f.Name; $l+=@{n=$f.Name;c=$c;ap=$ap;actif=-not ($e -is [byte[]] -and ($e[0] -band 1))} } }
+    $l
 }
 function Modules-Word { foreach($h in 'HKCU:\Software','HKLM:\SOFTWARE'){ foreach($k in @(Get-ChildItem "$h\Microsoft\Office\Word\Addins" -EA SilentlyContinue)){ if((Reg-Lire $k.PSPath 'LoadBehavior') -eq 3){ $n=[string](Reg-Lire $k.PSPath 'FriendlyName'); if(-not $n){ $n=$k.PSChildName }; if("$n $($k.PSChildName)" -notmatch 'Microsoft|OneNote|Teams|Skype'){ @{nom=$n;p=$k.PSPath} } } } } }
 function Outlook-Ouvert { if(Get-Process OUTLOOK -EA SilentlyContinue){ try{ [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') }catch{ $null } } }

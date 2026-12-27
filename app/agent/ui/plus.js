@@ -5,7 +5,7 @@ const lienArt=t=>{const a=article(t);return a?`<button class="art" data-art="${a
 // ----- licence
 let LIC={pro:true},PRIX='49,90 €',attLic=null; // au départ on n'affiche rien de payant : c'est le logiciel qui décide
 const lireLic=()=>appel('licence').then(r=>{LIC=r;return r});lireLic();appel('licence','prix').then(r=>{if(r.prix)PRIX=r.prix});
-const LIBRES=['w_recup','p_ext','analyse','def','redem'];
+const LIBRES=['w_recup','p_ext','analyse','def','redem','disque','remets'];
 let offert=0; // 1 : le client utilise sa réparation offerte
 const offreFin=ok=>{if(!offert)return;offert=0;if(!ok)return;LIC.offre=false;appel('licence','finie');add(`<p class="aide">C'était votre réparation offerte. Le diagnostic et les conseils restent gratuits. Pour les prochaines réparations, la clé coûte ${esc(PRIX)} pour un an.</p>`,'rep')};
 const bloque=(d,s)=>{if(LIC.pro)return false;if(d.v==='lot')return true;if(offert)return false;if(d.v==='rep'||d.v==='go')return !!(s&&s.r)&&!LIBRES.includes((AUTREREP[s.id]||['',s.id])[1]);if(d.v==='act'&&enAct){const a=enAct.a;return !(a.url||OUVRE[a.k]||LIBRES.includes(a.fait||a.k))}return false};
@@ -25,7 +25,7 @@ const envoyerBug=async()=>{const t=$('bugt'),el=t.closest('.rep'),e=el.querySele
 // ----- questions non comprises : envoyées sans nom, adresse ni numéro ; le client peut refuser
 const remonter=()=>{if(lireR('st-rem')===0)return;const l=bugs.filter(b=>b.env!==b.n).slice(0,40);if(!l.length)return;appel('remontees','',{liste:l.map(b=>({type:b.type,q:b.q,suite:b.suite}))}).then(r=>{if(r.ok){l.forEach(b=>b.env=b.n);garderB()}})};
 setTimeout(remonter,20000);setInterval(remonter,6e5);
-const plusClic=(d,b)=>{
+const plusClic=(d,b)=>{if(d.acc)return clicAccel(d,b);
  if(d.art){appel('ouvrir','https://secureetech.com/'+d.art+'/?utm_source=agent-virtuel');noter('Article ouvert')}
  else if(d.lic==='acheter')appel('ouvrir','https://api.secureetech.com/v1/acheter/agent?client_reference_id=src_agent').then(()=>{const el=add('<h2>La page de paiement est ouverte</h2><p>Regardez votre navigateur. Après l\'achat, votre clé s\'affiche et arrive aussi par e-mail.</p><div class="l"><button class="oui" data-lic="cle">J\'ai ma clé</button><button data-a="themes">Plus tard</button></div>','rep');voir(el)});
  else if(d.suite){b.disabled=true;appel('suite',d.suite).then(r=>{b.disabled=false;if(!r.ok)b.parentNode.insertAdjacentHTML('beforeend',"<p>Je n'ai pas réussi à l'ouvrir.</p>")})}

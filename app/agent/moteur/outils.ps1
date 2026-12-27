@@ -166,7 +166,7 @@ function Appel-Agent([string]$quoi,[string]$id,[string]$p){
     $r = $null; if($e.u){ $r = @(& $e.u $o)[-1] }
     if($quoi -eq 'reg'){ try{ [IO.Directory]::CreateDirectory($global:DOS)|Out-Null; [IO.File]::WriteAllText("$($global:DOS)\avant.json",(ConvertTo-Json @{l=@($global:AVANT)} -Depth 5)) }catch{}; if($r -is [hashtable]){ $r.avant = $global:AVANT.Count } }
     $global:AVANT = $null
-    if($e.a -and -not ($r -is [hashtable] -and $r.ContainsKey('ok') -and (-not $r.ok -or $r.fini))){ return @{ok=$true;adm=$true} }
+    if($e.a -and -not ($r -is [hashtable] -and $r.ContainsKey('ok') -and (-not $r.ok -or $r.fini))){ return @{ok=$true;adm=$true;noms=@($r.noms)} }
     $r
 }
 function Remettre-Avant {

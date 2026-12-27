@@ -139,6 +139,19 @@ namespace AgentVirtuel
             for (int i = k.Length - 1; i >= 0; i--) keybd_event((byte)k[i], (byte)(k[i] == 0x90 ? 0x45 : 0), (k[i] == 0x90 || k[i] == 0x5B ? 1 : 0) | 2, UIntPtr.Zero);
             Thread.Sleep(150);
         }
+        // Animations de Windows : contenu des fenêtres, menus, listes déroulantes, défilement, sélection, bulles, puis réduction des fenêtres.
+        static readonly int[] _effets = { 0x1042, 0x1002, 0x1004, 0x1006, 0x1014, 0x1016 };
+        [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfo(int a, int b, ref int c, int d);
+        public static string LireEffets()
+        {
+            var s = ""; foreach (var a in _effets) { int v = 0; SystemParametersInfo(a, 0, ref v, 0); s += v != 0 ? "1" : "0"; }
+            var m = new Drapeaux { taille = 8 }; SystemParametersInfo(0x48, 8, ref m, 0); return s + (m.drapeaux != 0 ? "1" : "0");
+        }
+        public static void MettreEffets(string e)
+        {
+            for (int i = 0; i < _effets.Length; i++) SystemParametersInfo(_effets[i] + 1, 0, new IntPtr(e[i] == '1' ? 1 : 0), 3);
+            var m = new Drapeaux { taille = 8, drapeaux = e[6] == '1' ? 1 : 0 }; SystemParametersInfo(0x49, 8, ref m, 3);
+        }
         public static void Souris(int vitesse) { SystemParametersInfo(0x71, 0, new IntPtr(vitesse), 3); }
         public static void Molette(int lignes) { SystemParametersInfo(0x69, lignes, IntPtr.Zero, 3); }
         public static void Boutons(bool inverses) { SwapMouseButton(inverses); }
