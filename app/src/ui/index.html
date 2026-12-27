@@ -504,7 +504,7 @@
     <div class="card">
       <div class="card-title">Assistance</div>
       <div class="card-sub">Une question, un souci ? Écrivez-nous : un technicien SecureeTech vous répond par e-mail, du lundi au vendredi.</div>
-      <div class="row" style="flex-wrap:wrap"><button class="btn-su btn-primary" onclick="openSupport()">Écrire au support</button><button class="btn-su btn-soft" onclick="openBug()">Signaler un bug</button><span class="dim">ou directement à <b style="color:var(--acc-text)">support@secureetech.com</b></span></div>
+      <div class="row" style="flex-wrap:wrap"><button class="btn-su btn-primary" onclick="openSupport()">Écrire au support</button><button class="btn-su btn-soft" onclick="openBug()">Signaler une erreur</button><span class="dim">ou directement à <b style="color:var(--acc-text)">support@secureetech.com</b></span></div>
     </div>
     <div class="card">
       <div class="card-title">À propos</div>
@@ -603,12 +603,12 @@
   <label class="trial-lbl">Votre message<textarea class="inp" id="cb-texte" rows="3" style="resize:vertical;min-height:80px;font-family:inherit" placeholder="Expliquez-nous en quelques mots…"></textarea></label>
   <div id="cb-msg" style="font-size:13px;font-weight:700;margin-bottom:10px"></div>
   <button class="trial-cta" id="cb-go" onclick="sendSupport()">Envoyer mon message</button>
-  <button type="button" class="btn-su btn-ghost" style="width:100%;margin-top:8px" onclick="closeSupport();openBug()">Signaler un bug d’OptiPC</button>
+  <button type="button" class="btn-su btn-ghost" style="width:100%;margin-top:8px" onclick="closeSupport();openBug()">Signaler une erreur d’OptiPC</button>
 </div></div>
 
 <div class="ov" id="bug-ov" onclick="if(event.target===this)closeBug()"><div class="ov-box trial-box">
   <button class="ov-close" onclick="closeBug()" aria-label="Fermer">&times;</button>
-  <div style="font-size:19px;font-weight:800;margin-bottom:6px">Signaler un bug</div>
+  <div style="font-size:19px;font-weight:800;margin-bottom:6px">Signaler une erreur</div>
   <div class="dim" style="font-size:13.5px;margin-bottom:14px">Dites-nous ce qui ne marche pas dans OptiPC. Nous le corrigeons dans une prochaine version.</div>
   <label class="trial-lbl">Que s’est-il passé ?<textarea class="inp" id="bug-texte" rows="4" style="resize:vertical;min-height:100px;font-family:inherit"></textarea></label>
   <label class="trial-lbl"><span>Votre e-mail <span class="cb-opt">(facultatif, pour vous répondre)</span></span><input class="inp" id="bug-mail" type="email" autocomplete="email"></label>

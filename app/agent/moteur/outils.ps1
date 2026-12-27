@@ -2,6 +2,8 @@
 $global:DOS = Join-Path $env:LOCALAPPDATA 'AgentVirtuel'
 function Rep($ok,[string]$dit=''){ @{ok=[bool]$ok;dit=$dit} }
 function Reg-Lire($p,$n){ try{ (Get-ItemProperty -LiteralPath $p -Name $n -EA Stop).$n }catch{ $null } }
+# Valeur en octets : la virgule garde le tableau d'octets entier, sinon PowerShell le défait.
+function Reg-Octets($p,$n){ $v=$null; try{ $v=(Get-ItemProperty -LiteralPath $p -Name $n -EA Stop).$n }catch{}; if($v -is [byte[]]){ ,$v } }
 # Écrit une valeur et garde l'ancienne, pour pouvoir remettre comme avant.
 function Reg-Mettre($p,$n,$v,$type='DWord'){
     $av = Reg-Lire $p $n

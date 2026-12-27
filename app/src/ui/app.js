@@ -1232,11 +1232,11 @@ function closeBug(){ $('bug-ov').classList.remove('show'); }
 async function sendBug(){
   const texte=$('bug-texte').value.trim(), email=$('bug-mail').value.trim(), m=$('bug-msg'), b=$('bug-go');
   const dire=(t,ok)=>{ m.style.color=ok?'var(--green)':'var(--red)'; m.textContent=t; };
-  if(texte.length<5)return dire('Décrivez le bug en quelques mots.');
+  if(texte.length<5)return dire('Décrivez l\'erreur en quelques mots.');
   if(email&&!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email))return dire('Vérifiez votre adresse e-mail, ou laissez la case vide.');
   b.disabled=true; b.textContent='Envoi…';
   try{ const page=(document.querySelector('.sb-item.active')||{dataset:{}}).dataset.sec||''; const r=await API.post('/api/bug',{texte,email,page},35000);
-    dire(r.msg||'',r.ok); if(r.ok){ $('bug-texte').value=''; toast('Merci, le bug est signalé','ok'); setTimeout(closeBug,2000); } }
+    dire(r.msg||'',r.ok); if(r.ok){ $('bug-texte').value=''; toast('Merci, l\'erreur est signalée','ok'); setTimeout(closeBug,2000); } }
   catch(e){ dire('Envoi impossible pour le moment. Vérifiez Internet, puis réessayez.'); }
   b.disabled=false; b.textContent='Envoyer';
 }

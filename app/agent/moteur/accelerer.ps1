@@ -42,7 +42,7 @@ function Demarrage-Nom([string]$n,[string]$c){ $e=if($c -match '([^\\"/]+)\.exe'
 function Demarrage-Inutile($x){ if($x.n -match $global:INUTILES){ return $true }; if($x.c -match '(?i)^"?(%windir%|%systemroot%|[a-z]:\\windows)\\' -or -not $x.c){ return $false }; "$($x.n) $($x.c)" -notmatch $global:GARDER }
 function Demarrage-Couper([bool]$admin){
     foreach($x in @(Demarrages|Where-Object{ $_.actif -and ($_.ap -like 'HKLM:*') -eq $admin })){ if(-not (Demarrage-Inutile $x)){ continue }
-        try{ $av=Reg-Lire $x.ap $x.n; if(-not(Test-Path $x.ap)){ New-Item $x.ap -Force|Out-Null }
+        try{ $av=Reg-Octets $x.ap $x.n; if(-not(Test-Path $x.ap)){ New-Item $x.ap -Force|Out-Null }
             New-ItemProperty -LiteralPath $x.ap -Name $x.n -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -PropertyType Binary -Force|Out-Null
             Garde-Mettre 'Demarrage' $admin "$(($x.ap -split '\\')[-1])|$($x.n)" $(if($av -is [byte[]]){[Convert]::ToBase64String($av)}else{''}); Demarrage-Nom $x.n $x.c }catch{} }
 }
