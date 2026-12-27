@@ -7,9 +7,11 @@ r(/<link rel="stylesheet"[^>]*>/,'<style>'+[400,600,800].map(p=>`@font-face{font
 r(/<meta name="claude:search"[^>]*>\n/,'');
 // une seule fenêtre : ni faux bureau, ni fausse barre
 r(/<button id="bur"[\s\S]*?<\/button>/,'');r(/<select id="pc"[^\n]*\n/,'');
+r('<form id="f">','<div id="retz"><button id="ret" type="button" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h9a5 5 0 0 1 0 8H9"/></svg>Revenir en arrière</button></div>\n<form id="f">');
 r('<button>Envoyer</button></form>','<button>Envoyer</button></form>\n<nav id="pied"><button id="bugb">Signaler un bug</button><button id="licb">Ma licence</button><button id="majb" hidden>Nouvelle version à télécharger</button></nav>');
 r('</style></head>',`main,html body main{padding:0!important}#win{width:100%;border-radius:0!important;box-shadow:none;border:0!important;animation:none}#fil>*{width:100%;max-width:640px;margin-inline:auto}#fil>.moi{width:auto;margin-right:max(0px,calc(50% - 320px))}
 #pied{display:flex;gap:4px;padding:0 10px 8px;flex-wrap:wrap}#pied button{min-height:36px;border:0;background:none;color:var(--soft);font-size:15px;padding:0 8px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}#pied button:hover{color:var(--ink)}#pied #majb{color:var(--act);font-weight:600;margin-left:auto}form{padding-bottom:4px}
+#retz{padding:0 14px;max-width:668px;width:100%;margin:0 auto}#ret{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:8px 0 2px;padding:0 16px 0 12px;border:1px solid var(--soft);border-radius:14px;background:var(--carte);color:var(--ink);font-weight:600}#ret[hidden]{display:none}#ret:hover{border-color:var(--act)}
 .champ{display:block;width:100%;min-height:50px;border:2px solid var(--soft);border-radius:12px;background:var(--carte);color:var(--ink);font:inherit;padding:10px 14px;margin:0 0 12px;resize:vertical}.err{color:var(--act);font-weight:600}.err:empty{display:none}.mini{border:0;background:none;padding:4px 0;color:inherit;text-decoration:underline}
 .art{display:block;width:100%;text-align:left;margin:14px 0 0;padding:12px 0 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px}.art span{display:block;color:var(--soft);font-weight:400;text-decoration:none}.art:hover{color:var(--ink)}</style></head>`);
 r(/\$\('bur'\)\.onclick=[^\n]*\n/,'');
@@ -102,8 +104,9 @@ let ARTL;{const i=s.indexOf('const F=['),j=s.indexOf('];\n',i)+1,F=s.slice(i+8,j
  const V=+(process.env.BASEV||new Date().toISOString().replace(/\D/g,'').slice(0,12)),L_=ARTL=fs.readFileSync(D+'articles.txt','utf8').trim().split('\n').map(l=>{const[a,b,...c]=l.split('|');return[a,b,c.join('|')]}),B={v:V,min:1,A:ARTL,F:JSON.parse(F),Q:JSON.parse(Q),PIDX:JSON.parse(P)};fs.writeFileSync(D+'base.json',JSON.stringify(B));fs.writeFileSync(D+'base.version',String(V));
  r('<script>\n{\n','<script>/*BASE-EN-LIGNE*/</script>\n<script>\n{\nconst BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>'+V+'&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;\n')}
 // articles, licence, bug
-r("const rp=lireR('st-reprise');",fs.readFileSync(D+'plus.js','utf8').replace('/*ARTICLES*/[]',()=>'BASE&&BASE.A||'+JSON.stringify(ARTL))+"\nconst rp=lireR('st-reprise');");
-r("if(!b)return;const d=b.dataset,x=b.textContent;","if(!b)return;const d=b.dataset,x=b.textContent;if(plusClic(d,b))return;");
+r("const rp=lireR('st-reprise');",fs.readFileSync(D+'plus.js','utf8').replace('/*ARTICLES*/[]',()=>'BASE&&BASE.A||'+JSON.stringify(ARTL))+'\n'+fs.readFileSync(D+'retour.js','utf8')+"\nconst rp=lireR('st-reprise');");
+r("if(!b)return;const d=b.dataset,x=b.textContent;","if(!b)return;const d=b.dataset,x=b.textContent;if(plusClic(d,b))return;retenirEtat();");
+r("if(q.split(' ').length>2)tape=q;parle(q)","if(RETOUR.test(plat(q))&&passe.length)return revenir();if(q.split(' ').length>2)tape=q;retenirEtat();parle(q)");
 r("s=c&&c.t(PC);\n if(d.v==='tout')","s=c&&c.t(PC);\n if(bloque(d,s))return carteLic(d);\n if(d.v==='tout')");
 r("${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>`;};","${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>${p.info?'':lienArt(p.t)}`;};");
 r("<button data-a=\"themes\">Autre problème</button></div>`,'rep');\n if(r.type==='choix')","<button data-a=\"themes\">Autre problème</button></div>${lienArt('')}`,'rep');\n if(r.type==='choix')");
