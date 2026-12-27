@@ -13,7 +13,7 @@ Add-Type -Namespace U -Name B -MemberDefinition '[StructLayout(LayoutKind.Sequen
 $k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
 Write-Host "Windows $([Environment]::OSVersion.Version), TaskbarAl=$((Get-ItemProperty $k).TaskbarAl), TaskbarDa=$((Get-ItemProperty $k).TaskbarDa)"
 $b=Start-Process $exe '-bouee' -PassThru; Start-Sleep 6; if($b.HasExited){ throw 'la bouée ne reste pas' }
-$h=[U.B]::FindWindow($null,"Bouée de l'Agent virtuel"); $t=[U.B]::FindWindow('Shell_TrayWnd',$null); $r=New-Object U.B+R; $q=New-Object U.B+R; [void][U.B]::GetWindowRect($h,[ref]$r); [void][U.B]::GetWindowRect($t,[ref]$q)
+$h=[U.B]::FindWindow([NullString]::Value,"Bouée de l'Agent virtuel"); $t=[U.B]::FindWindow('Shell_TrayWnd',[NullString]::Value); $r=New-Object U.B+R; $q=New-Object U.B+R; [void][U.B]::GetWindowRect($h,[ref]$r); [void][U.B]::GetWindowRect($t,[ref]$q)
 Write-Host "bouée : $($r.g),$($r.h) à $($r.d),$($r.b), visible $([U.B]::IsWindowVisible($h)) ; barre : $($q.g),$($q.h) à $($q.d),$($q.b)"; Photo 'bouee'
 if($t -ne [IntPtr]::Zero -and ($r.h -lt $q.h -or $r.b -gt $q.b -or $r.d -le $r.g)){ throw 'bouée hors de la barre' }
 [void][U.B]::SetCursorPos(($r.g+$r.d)/2,($r.h+$r.b)/2); Start-Sleep 1; [U.B]::mouse_event(2,0,0,0,0); [U.B]::mouse_event(4,0,0,0,0); Start-Sleep 15; Photo 'bouee-clic'

@@ -23,6 +23,20 @@ jobs:
         if: always()
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/fenetre.ps1
+      - name: Installateurs (non signés) et messages dans OptiPC
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'; New-Item -ItemType Directory -Force build|Out-Null
+          dotnet build app/src/OptiPC.csproj -c Release; if($LASTEXITCODE){ throw 'OptiPC' }
+          dotnet build app/launcher/OptiPCDemarrage.csproj -c Release; if($LASTEXITCODE){ throw 'lanceur' }
+          dotnet build app/agent/AgentVirtuel.csproj -c Release -o client; if($LASTEXITCODE){ throw 'agent' }
+          Copy-Item app/src/bin/Release/net472/OptiPC.exe,app/src/bin/Release/net472/OptiPC.exe.config,app/launcher/bin/Release/net472/OptiPCDemarrage.exe,client/AgentVirtuel.exe build/
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile installer/MicrosoftEdgeWebview2Setup.exe -UseBasicParsing
+          choco install innosetup -y --no-progress|Out-Null
+          $iscc=(Get-ChildItem "C:\Program Files (x86)\Inno Setup*\ISCC.exe","C:\Program Files\Inno Setup*\ISCC.exe" -EA SilentlyContinue)[0].FullName
+          foreach($i in 'OptiPC','AgentVirtuel'){ & $iscc /Q /DAppVersion=9.9.9 "installer\$i.iss"; if($LASTEXITCODE){ throw "ISCC $i" } }
+          powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/installation.ps1; if($LASTEXITCODE){ throw 'installation' }
       - name: "Essai : lire"
         if: always()
         timeout-minutes: 15
@@ -63,20 +77,6 @@ jobs:
         timeout-minutes: 25
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 tout
-      - name: Installateurs (non signés) et messages dans OptiPC
-        if: always()
-        shell: powershell
-        run: |
-          $ErrorActionPreference='Stop'; New-Item -ItemType Directory -Force build|Out-Null
-          dotnet build app/src/OptiPC.csproj -c Release; if($LASTEXITCODE){ throw 'OptiPC' }
-          dotnet build app/launcher/OptiPCDemarrage.csproj -c Release; if($LASTEXITCODE){ throw 'lanceur' }
-          dotnet build app/agent/AgentVirtuel.csproj -c Release -o client; if($LASTEXITCODE){ throw 'agent' }
-          Copy-Item app/src/bin/Release/net472/OptiPC.exe,app/src/bin/Release/net472/OptiPC.exe.config,app/launcher/bin/Release/net472/OptiPCDemarrage.exe,client/AgentVirtuel.exe build/
-          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile installer/MicrosoftEdgeWebview2Setup.exe -UseBasicParsing
-          choco install innosetup -y --no-progress|Out-Null
-          $iscc=(Get-ChildItem "C:\Program Files (x86)\Inno Setup*\ISCC.exe","C:\Program Files\Inno Setup*\ISCC.exe" -EA SilentlyContinue)[0].FullName
-          foreach($i in 'OptiPC','AgentVirtuel'){ & $iscc /Q /DAppVersion=9.9.9 "installer\$i.iss"; if($LASTEXITCODE){ throw "ISCC $i" } }
-          powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/installation.ps1; if($LASTEXITCODE){ throw 'installation' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: resultat, path: resultat }
