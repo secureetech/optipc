@@ -318,7 +318,7 @@ function Invoke-OptiPCWeb($url, $method, $bodyObj, $timeoutSec) {
         @{ ok = $false; status = $code; error = $ex.Message; server = $srvMsg; serverMessage = $human }
     }
 }
-$global:VERSION='1.0.0'
+$global:VERSION='1.0.1'
 function Get-OptiPCVersion { $global:VERSION }
 function Licence-Racine { if($env:AGENT_LAD){ $env:AGENT_LAD } else { $env:LOCALAPPDATA } }
 function Get-LicenseTokenFile { $global:JETON }

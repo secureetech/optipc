@@ -1,5 +1,5 @@
 ﻿# Ce que vit un client : OptiPC (ancienne version) déjà installé, puis mise à jour silencieuse vers la nouvelle.
-param([string]$avant='2.3.2',[string]$apres='2.4.0')
+param([string]$avant='2.4.0',[string]$apres='2.4.1')
 $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 New-Item -ItemType Directory -Force resultat|Out-Null

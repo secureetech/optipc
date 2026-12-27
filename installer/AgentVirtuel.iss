@@ -5,6 +5,8 @@
 #define Nom "Agent virtuel SecureeTech"
 
 [Setup]
+; Windows rafraîchit ses icônes à la fin de l'installation (nouveau logo de l'Agent virtuel, 27/12/2026)
+ChangesAssociations=yes
 AppId={{5D0A7C1E-93B4-4E0B-8B1C-6A41F2C7D9A3}
 AppName={#Nom}
 AppVersion={#AppVersion}

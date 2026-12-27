@@ -18,6 +18,8 @@
 #endif
 
 [Setup]
+; Windows rafraîchit ses icônes à la fin de l'installation (nouveau logo de l'Agent virtuel, 27/12/2026)
+ChangesAssociations=yes
 ; Meme AppId que la V1 : Windows voit une mise a jour, pas un second logiciel.
 AppId={{8E5B2C41-7D3A-4F6B-9A1E-3C7D5F20B914}
 AppName={#AppName}
