@@ -75,4 +75,4 @@ const enSuite=async a=>{const j=++vjeton,L=a.multi.map(k=>ACT.find(x=>x.k===k)),
  for(let i=0;i<L.length;i++){const li=el.querySelectorAll('li')[i];li.firstChild.textContent='En cours';const r=await faire('act',L[i].k,{},el);if(r.refus){clearInterval(m);t.remove();li.firstChild.textContent='Pas fait';return r}
   li.className=r.ok?'ok':'ko';li.firstChild.textContent=r.ok?'Fait':'Échec';li.lastChild.textContent=L[i].t+(r.dit?'. '+r.dit:'');essai(L[i].t,r.ok?1:0);if(r.ok)ok++;if(r.stop){clearInterval(m);t.remove();return{ok:true,dit:r.dit+" J'arrête là : il faut d'abord sauver vos fichiers."}}}
  clearInterval(m);t.remove();return{ok:ok>0,dit:ok===L.length?"Tout est fait. Redémarrez l'ordinateur quand vous pouvez.":'Une partie seulement a marché. Le détail est au-dessus.'}};
-const refuse=(r,b)=>{const f=add(`<h2>Je n'ai rien changé</h2><p>${esc(r.dit)}</p><div class="l">${b}<button data-a="themes">Autre question</button></div>`,'rep');voir(f);};
+const refuse=(r,b)=>{offreFin(0);const f=add(`<h2>Je n'ai rien changé</h2><p>${esc(r.dit)}</p><div class="l">${b}<button data-a="themes">Autre question</button></div>`,'rep');voir(f);};

@@ -75,7 +75,7 @@ main,html body main{padding:0!important}#win{width:100%;border-radius:0!importan
 <script>/*BASE-EN-LIGNE*/</script>
 <script>
 {
-const BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>202612271033&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;
+const BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>202612271104&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;
 const F=BASE?BASE.F:[{"c":"Son","t":"Je n'ai plus de son","v":["mon pc est muet","j'entends rien","le haut parleur marche plus","plus aucun bruit"],"e":["Cliquez sur le haut-parleur en bas à droite de l'écran.","Montez le volume et vérifiez qu'il n'est pas barré.","Si vous avez des enceintes, vérifiez qu'elles sont allumées et branchées.","Redémarrez l'ordinateur."]},
 {"c":"Son","t":"Le son est trop faible","v":["j'entends mal","volume trop bas","son pas assez fort"],"e":["Cliquez sur le haut-parleur en bas à droite et montez le volume à 100.","Vérifiez aussi le volume dans la vidéo ou le logiciel.","Montez le bouton de volume de vos enceintes si elles en ont un."]},
 {"c":"Son","t":"Le son sort du mauvais appareil","v":["son dans la télé au lieu du pc","changer de haut parleur","son sort pas des enceintes"],"e":["Cliquez sur le haut-parleur en bas à droite.","Cliquez sur la petite flèche ou l'icône à côté du volume.","Choisissez l'appareil que vous voulez entendre."]},
@@ -3985,7 +3985,7 @@ const enSuite=async a=>{const j=++vjeton,L=a.multi.map(k=>ACT.find(x=>x.k===k)),
  for(let i=0;i<L.length;i++){const li=el.querySelectorAll('li')[i];li.firstChild.textContent='En cours';const r=await faire('act',L[i].k,{},el);if(r.refus){clearInterval(m);t.remove();li.firstChild.textContent='Pas fait';return r}
   li.className=r.ok?'ok':'ko';li.firstChild.textContent=r.ok?'Fait':'Échec';li.lastChild.textContent=L[i].t+(r.dit?'. '+r.dit:'');essai(L[i].t,r.ok?1:0);if(r.ok)ok++;if(r.stop){clearInterval(m);t.remove();return{ok:true,dit:r.dit+" J'arrête là : il faut d'abord sauver vos fichiers."}}}
  clearInterval(m);t.remove();return{ok:ok>0,dit:ok===L.length?"Tout est fait. Redémarrez l'ordinateur quand vous pouvez.":'Une partie seulement a marché. Le détail est au-dessus.'}};
-const refuse=(r,b)=>{const f=add(`<h2>Je n'ai rien changé</h2><p>${esc(r.dit)}</p><div class="l">${b}<button data-a="themes">Autre question</button></div>`,'rep');voir(f);};
+const refuse=(r,b)=>{offreFin(0);const f=add(`<h2>Je n'ai rien changé</h2><p>${esc(r.dit)}</p><div class="l">${b}<button data-a="themes">Autre question</button></div>`,'rep');voir(f);};
 
 // ===== la conversation : répondre comme quelqu'un qui écoute, retient et prend les choses en main
 let bulle='',echo='',file=[],nEcho=0,raisons=[];
@@ -4116,8 +4116,8 @@ const echoue=(k,p)=>{const f=add(`${htmlR(dos)}<p>${esc(p)}</p><div class="l"><b
 const reparer=async k=>{const c=controleDe(k),x=c.t(PC);if(!x||!x.r)return;const id=x.id,[quoi,qi]=AUTREREP[id]||['rep',id],r=await deroule('Réparation en cours',x.r.e,quoi,qi);
  if(r.refus)return refuse(r,`<button class="oui" data-v="go" data-k="${k}">Réessayer</button><button data-v="guide" data-k="${k}">Me guider</button>`);
  (c.a||[]).forEach(a=>essayes.add(a));if(r.ok&&!r.vu&&id!=='jours')await lireSec(secDe(c),1);const reste=r.vu||id==='jours'?null:c.t(PC),ok=r.ok&&(id==='place'||!reste||reste.id!==id);
- if(!ok){essai(x.t,0);echecs++;noter('Réparation sans effet');bug('Réparation sans effet',x.t);return echoue(k,(r.dit&&!r.ok?r.dit+' ':"J'ai revérifié : le souci est toujours là. ")+'Je peux passer à une autre solution.')}
- essai(x.t,1);if(id==='jours'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}
+ if(!ok){offreFin(0);essai(x.t,0);echecs++;noter('Réparation sans effet');bug('Réparation sans effet',x.t);return echoue(k,(r.dit&&!r.ok?r.dit+' ':"J'ai revérifié : le souci est toujours là. ")+'Je peux passer à une autre solution.')}
+ setTimeout(offreFin,0,1);essai(x.t,1);if(id==='jours'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}
  if(reste&&reste.id!==id){const el=add(`<p>C'est réparé. Il reste encore ceci :</p>${carteSouci({c,x:reste})}`,'rep');voir(el);return}
  ({impr:['file'],son:['son'],place:['place'],navig:['navig'],web:['net'],heure:['heure']}[k]||[]).forEach(a=>essayes.add(a));
  noter('Réparé automatiquement');fini("C'est fait",r.dit||((k==='impr'||c.g==='imp')?'Imprimez une seule page pour essayer.':k==='son'||c.g==='son'?'Lancez une vidéo pour essayer.':c.g==='word'?'Ouvrez Word pour essayer.':c.g==='mail'?'Regardez si vos mails arrivent et partent.':"J'ai vérifié : ce souci est réglé."),k)};
@@ -4135,7 +4135,7 @@ const autoCarte=(a,r,q)=>{if(['pilote','reimp'].includes(a.k)){const g=a.k==='re
 const faireAct=async()=>{const{a}=enAct,ouv=a.url?[a.url,a.f()]:OUVRE[a.k]&&OUVRE[a.k]();let r;
  if(ouv){r=await appel('ouvrir',ouv[0]);r.dit=r.ok?ouv[1]:"Je n'ai pas réussi à l'ouvrir."}else if(a.multi)r=await enSuite(a);else r=await deroule('Réparation en cours',a.e,'act',a.app?'pil':a.fait||a.k,a.app?{g:a.app.g}:{g:domaine||'ecran'});
  if(r.refus)return refuse(r,'<button class="oui" data-v="act">Réessayer</button><button data-v="main">Je préfère le faire moi-même</button>');
- essayes.add(a.k);for(const s in lus)lus[s].h=0;essai(a.t,r.ok?1:0);if(!r.ok){echecs++;noter('Réparation sans effet');bug('Réparation sans effet',a.t);return echoue('act',r.dit||"Je n'ai pas réussi.")}
+ essayes.add(a.k);for(const s in lus)lus[s].h=0;essai(a.t,r.ok?1:0);if(!OUVRE[a.k]&&!a.url)setTimeout(offreFin,0,r.ok);if(!r.ok){echecs++;noter('Réparation sans effet');bug('Réparation sans effet',a.t);return echoue('act',r.dit||"Je n'ai pas réussi.")}
  noter('Réparé automatiquement');if(a.k==='redem'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}fini("C'est fait",r.dit||'Essayez maintenant.','act',a.o)};
 const dejaFait=()=>{const a=actDe(D.actif());return a&&!a.info&&(a.tout?vus.has('tout'):essayes.has(a.k))};
 const suivante=()=>{let r=D.echec();for(let i=0;i<12&&r.type==='solution'&&dejaFait();i++)r=D.echec();return r};
@@ -4225,10 +4225,14 @@ const lienArt=t=>{const a=article(t);return a?`<button class="art" data-art="${a
 let LIC={pro:true},PRIX='49,90 €',attLic=null; // au départ on n'affiche rien de payant : c'est le logiciel qui décide
 const lireLic=()=>appel('licence').then(r=>{LIC=r;return r});lireLic();appel('licence','prix').then(r=>{if(r.prix)PRIX=r.prix});
 const LIBRES=['w_recup','p_ext','analyse','def','redem'];
-const bloque=(d,s)=>{if(LIC.pro)return false;if(d.v==='lot')return true;if(d.v==='rep'||d.v==='go')return !!(s&&s.r)&&!LIBRES.includes((AUTREREP[s.id]||['',s.id])[1]);if(d.v==='act'&&enAct){const a=enAct.a;return !(a.url||OUVRE[a.k]||LIBRES.includes(a.fait||a.k))}return false};
+let offert=0; // 1 : le client utilise sa réparation offerte
+const offreFin=ok=>{if(!offert)return;offert=0;if(!ok)return;LIC.offre=false;appel('licence','finie');add(`<p class="aide">C'était votre réparation offerte. Le diagnostic et les conseils restent gratuits. Pour les prochaines réparations, la clé coûte ${esc(PRIX)} pour un an.</p>`,'rep')};
+const bloque=(d,s)=>{if(LIC.pro)return false;if(d.v==='lot')return true;if(offert)return false;if(d.v==='rep'||d.v==='go')return !!(s&&s.r)&&!LIBRES.includes((AUTREREP[s.id]||['',s.id])[1]);if(d.v==='act'&&enAct){const a=enAct.a;return !(a.url||OUVRE[a.k]||LIBRES.includes(a.fait||a.k))}return false};
+const offres=d=>{if(!d||!LIC.offre)return '';if(d.v==='act')return '<button class="oui" data-offre="act">Réparer gratuitement</button>';if(d.k)return `<button class="oui" data-offre="${d.v}" data-ok="${d.k}">Réparer gratuitement</button>`;
+ const v=[];for(const c of controlerG(d.g)){const x=c.att&&c.att(PC)||!vuDe(c)?null:c.t(PC);if(x&&x.r&&x.id!=='jours'&&!v.some(z=>z.x.id===x.id))v.push({c,x})}return v.slice(0,6).map(z=>`<button class="oui" data-offre="rep" data-ok="${z.c.k}">Réparer gratuitement : ${esc(z.x.t)}</button>`).join('')};
 const guides=d=>{if(!d)return '';if(d.v==='act')return '<button data-v="main">Me guider gratuitement</button>';if(d.k)return `<button data-v="guide" data-k="${d.k}">Me guider gratuitement</button>`;
  const v=[];for(const c of controlerG(d.g)){const x=c.att&&c.att(PC)||!vuDe(c)?null:c.t(PC);if(x&&!v.some(z=>z.x.id===x.id))v.push({c,x})}return v.slice(0,6).map(z=>`<button data-v="guide" data-k="${z.c.k}">Me guider : ${esc(z.x.t)}</button>`).join('')};
-const carteLic=d=>{attLic=d?{...d}:null;const el=add(`<h2>${d?'Je peux le faire à votre place':'Votre licence'}</h2><p>Les réparations automatiques demandent une clé. Elle coûte ${esc(PRIX)} pour un an et un ordinateur, sans renouvellement automatique.</p><p>Elles sont déjà comprises dans OptiPC Premium et dans les formules SecureeTech. Le diagnostic et les conseils restent gratuits.</p><div class="l"><button class="oui" data-lic="acheter">Acheter une clé</button><button data-lic="cle">J'ai déjà une clé</button>${guides(d)}</div>`,'rep');voir(el)};
+const carteLic=d=>{attLic=d?{...d}:null;const o=offres(d);if(o){const n=(o.match(/<button/g)||[]).length,el=add(`<h2>Votre première réparation est offerte</h2><p>${n>1?'Choisissez le souci que je répare gratuitement.':'Je peux le faire à votre place, gratuitement.'} Elle ne compte que si elle marche.</p><p class="aide">Ensuite, la clé coûte ${esc(PRIX)} pour un an et un ordinateur, sans renouvellement automatique.</p><div class="l">${o}${n>1?'':guides(d)}<button data-lic="acheter">Acheter une clé</button><button data-lic="cle">J'ai déjà une clé</button></div>`,'rep');voir(el);return}const el=add(`<h2>${d?'Je peux le faire à votre place':'Votre licence'}</h2><p>Les réparations automatiques demandent une clé. Elle coûte ${esc(PRIX)} pour un an et un ordinateur, sans renouvellement automatique.</p><p>Elles sont déjà comprises dans OptiPC Premium et dans les formules SecureeTech. Le diagnostic et les conseils restent gratuits.${LIC.offre?' Votre première réparation est offerte.':''}</p><div class="l"><button class="oui" data-lic="acheter">Acheter une clé</button><button data-lic="cle">J'ai déjà une clé</button>${guides(d)}</div>`,'rep');voir(el)};
 const formCle=()=>{const o=$('cle');if(o)o.closest('.rep').remove();const el=add(`<h2>Votre clé</h2><p>Elle se trouve dans l'e-mail reçu après l'achat. Une clé OptiPC Premium marche aussi.</p><input id="cle" class="champ" aria-label="Votre clé" placeholder="SA-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"><p class="err" role="alert"></p><div class="l"><button class="oui" data-lic="activer">Activer</button><button data-a="themes">Annuler</button></div>`,'rep');voir(el);$('cle').focus()};
 const activer=async()=>{const i=$('cle'),el=i.closest('.rep'),e=el.querySelector('.err');e.textContent='Je vérifie…';const r=await appel('licence','activer',{cle:i.value});if(!r.ok||!r.pro)return e.textContent=r.dit||"Je n'ai pas réussi. Réessayez.";LIC=r;
  const d=attLic;attLic=null;el.innerHTML=`<h2>C'est activé, merci !</h2><p>Je peux maintenant réparer à votre place.</p><div class="l">${d?`<button class="oui" data-v="${d.v}"${d.k?` data-k="${d.k}"`:''}${d.g?` data-g="${d.g}"`:''}>Continuer la réparation</button>`:''}<button data-a="themes">Poser une question</button></div>`;voir(el)};
@@ -4243,6 +4247,8 @@ setTimeout(remonter,20000);setInterval(remonter,6e5);
 const plusClic=(d,b)=>{
  if(d.art){appel('ouvrir','https://secureetech.com/'+d.art+'/?utm_source=agent-virtuel');noter('Article ouvert')}
  else if(d.lic==='acheter')appel('ouvrir','https://api.secureetech.com/v1/acheter/agent?client_reference_id=src_agent').then(()=>{const el=add('<h2>La page de paiement est ouverte</h2><p>Regardez votre navigateur. Après l\'achat, votre clé s\'affiche et arrive aussi par e-mail.</p><div class="l"><button class="oui" data-lic="cle">J\'ai ma clé</button><button data-a="themes">Plus tard</button></div>','rep');voir(el)});
+ else if(d.offre){const el=b.closest('.rep'),t=b.textContent;b.disabled=true;b.textContent='Un instant…';appel('licence','offerte').then(r=>{b.textContent=t;if(!r.ok){LIC.offre=false;b.remove();add(`<p>${esc(r.dit||"Je n'ai pas réussi. Réessayez.")}</p>`,'rep');return carteLic(d.offre==='act'?{v:'act'}:{v:d.offre,k:d.ok})}
+  offert=1;const c=document.createElement('button');c.hidden=true;c.dataset.v=d.offre;if(d.ok)c.dataset.k=d.ok;c.textContent=t;el.append(c);c.click();c.remove()})}
  else if(d.lic==='cle')formCle();else if(d.lic==='activer')activer();else if(d.bug)envoyerBug();
  else if(d.rem){ranger('st-rem',0);b.parentNode.textContent="D'accord, je ne les envoie plus."}
  else return false;return true};

@@ -54,7 +54,12 @@ $l=Agent @('rep|t_ent','rep|t_ligne','lire|mail'); $t=Get-Content "$b\Profiles\a
 }
 if($partie -eq 'fin'){
 Write-Host '== sans licence'
-$env:AGENT_ESSAI=''; $l=Agent @('rep|n_proxy','act|file'); Verif 'réparation bloquée sans licence' ("$l" -match '"premium":true')
+$env:AGENT_ESSAI=''; Remove-Item "$env:LOCALAPPDATA\AgentVirtuel\offerte.txt" -EA SilentlyContinue
+$l=Agent @('rep|n_proxy','act|file','licence|x'); Verif 'réparation bloquée sans licence' ("$l" -match '"premium":true'); Verif 'réparation offerte proposée' ("$l" -match '"offre":true')
+Write-Host '== réparation offerte'
+$l=Agent @('licence|offerte','rep|n_proxy'); Verif 'offerte accordée' ("$(@($l|Where-Object{ $_ -like 'rep n_proxy *' }))" -match '"ok":true')
+$l=Agent @('licence|finie','rep|n_proxy','licence|offerte','licence|x'); Verif 'bloquée après la réparation offerte' ("$(@($l|Where-Object{ $_ -like 'rep n_proxy *' }))" -match '"premium":true'); Verif 'pas de deuxième offerte' ("$(@($l|Where-Object{ $_ -like 'licence offerte *' }))" -match '"ok":false' -and "$l" -match '"offre":false')
+Remove-Item "$env:LOCALAPPDATA\AgentVirtuel\offerte.txt"; $l=Agent @('licence|offerte'); Verif 'le serveur se souvient' ("$l" -match '"ok":false')
 }
 if($partie -eq 'client'){
 Write-Host '== tout, avec le compte du client'

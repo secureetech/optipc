@@ -318,7 +318,7 @@ function Invoke-OptiPCWeb($url, $method, $bodyObj, $timeoutSec) {
         @{ ok = $false; status = $code; error = $ex.Message; server = $srvMsg; serverMessage = $human }
     }
 }
-$global:VERSION='1.0.1'
+$global:VERSION='1.0.2'
 function Get-OptiPCVersion { $global:VERSION }
 function Licence-Racine { if($env:AGENT_LAD){ $env:AGENT_LAD } else { $env:LOCALAPPDATA } }
 function Get-LicenseTokenFile { $global:JETON }
@@ -331,8 +331,22 @@ function Licence-Etat {
         # Un jeton d'un autre logiciel (PDF, Recovery) ne vaut rien ici.
         if($t.valid -and (($x[0] -eq 'agent' -and $prod -eq 'agent') -or ($x[0] -eq 'optipc' -and $prod -in '','optipc'))){ return @{ok=$true;pro=$true;par=$x[0];fin=([DateTimeOffset]::FromUnixTimeSeconds([long]$t.payload.exp).LocalDateTime.ToString('dd/MM/yyyy'))} }
     }
-    @{ok=$true;pro=$false}
+    @{ok=$true;pro=$false;offre=[bool](Offre-Libre)}
 }
+# Première réparation offerte : une par ordinateur. Elle n'est comptée que si la réparation a marché.
+# Le serveur s'en souvient (réinstaller n'en redonne pas). Sans Internet, on l'accorde quand même : c'est souvent la panne.
+function Offre-Fichier { "$(Licence-Racine)\AgentVirtuel\offerte.txt" }
+function Offre-Lire { $f=Offre-Fichier; if(Test-Path $f){ ([IO.File]::ReadAllText($f)).Trim() } else { '' } }
+function Offre-Ecrire([string]$t){ $f=Offre-Fichier; [void][IO.Directory]::CreateDirectory((Split-Path $f)); [IO.File]::WriteAllText($f,$t) }
+function Offre-Serveur([bool]$fin){ Invoke-OptiPCWeb ((Get-OptiPCApiBase)+'/v1/agent/offerte') 'POST' @{machine_id=(Get-MachineFingerprint);fin=$fin} 8 }
+function Offre-Libre { (Offre-Lire) -notlike 'finie*' }
+function Offre-EnCours { $t=Offre-Lire; if($t -notlike 'cours *'){ return $false }; $h=[long]0; if(-not [long]::TryParse($t.Substring(6),[ref]$h)){ return $false }; $d=((Get-Date).ToUniversalTime().Ticks-$h)/[TimeSpan]::TicksPerHour; $d -ge 0 -and $d -lt 4 }
+function Offre-Prendre {
+    if(-not (Offre-Libre)){ return Rep $false 'La réparation offerte a déjà servi sur cet ordinateur.' }
+    $r=Offre-Serveur $false; if($r.ok -and $r.data.deja){ Offre-Ecrire 'finie envoyee'; return Rep $false 'La réparation offerte a déjà servi sur cet ordinateur.' }
+    Offre-Ecrire "cours $((Get-Date).ToUniversalTime().Ticks)"; Rep $true
+}
+function Offre-Finir { if(Offre-EnCours){ Offre-Ecrire 'finie'; if((Offre-Serveur $true).ok){ Offre-Ecrire 'finie envoyee' } }; Rep $true }
 function Licence-Activer([string]$cle){
     $k=$cle.ToUpper().Trim(); if(-not $k){ return Rep $false 'Collez votre clé.' }
     $o=''; try{ $o=[string](Get-CimInstance Win32_OperatingSystem).Caption }catch{}
@@ -343,6 +357,7 @@ function Licence-Activer([string]$cle){
 }
 # Renouvellement discret, tous les trois jours.
 function Licence-Renouveler {
+    if((Offre-Lire) -eq 'finie' -and (Offre-Serveur $true).ok){ Offre-Ecrire 'finie envoyee' }
     $f="$(Licence-Racine)\AgentVirtuel\licence.jeton"; if(-not (Test-Path $f) -or (Get-Item $f).LastWriteTime -gt (Get-Date).AddDays(-3)){ return Licence-Etat }
     $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+'/v1/agent/heartbeat') 'POST' @{token=[IO.File]::ReadAllText($f).Trim();app_version=$global:VERSION} 20
     if($r.ok -and $r.data.token){ [IO.File]::WriteAllText($f,[string]$r.data.token) } elseif($r.data.revoked){ Remove-Item $f -Force -EA SilentlyContinue }

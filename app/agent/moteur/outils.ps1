@@ -152,11 +152,11 @@ function Appel-Agent([string]$quoi,[string]$id,[string]$p){
     if($quoi -eq 'lire'){ if($global:LIRE.ContainsKey($id)){ return & $global:LIRE[$id] $o } ; return @{vu=@();ko=@()} }
     if($quoi -eq 'liste'){ return @{rep=@($global:REP.Keys);act=@($global:ACT.Keys);reg=@($global:REGL.Keys);ord=@($global:ORD.Keys);suite=@('SecureeTech PDF','SecureeTech Recovery','OptiPC'|Where-Object{ $n=$_; @($env:ProgramData,$env:APPDATA|ForEach-Object{ Get-ChildItem "$_\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "$n*.lnk" -EA SilentlyContinue }).Count })} }
     if($quoi -eq 'avant'){ return Remettre-Avant }
-    if($quoi -eq 'licence'){ if($id -eq 'activer'){ return Licence-Activer ([string]$o.cle) }; if($id -eq 'prix'){ return Prix-Agent }; return Licence-Renouveler }
+    if($quoi -eq 'licence'){ if($id -eq 'activer'){ return Licence-Activer ([string]$o.cle) }; if($id -eq 'prix'){ return Prix-Agent }; if($id -eq 'offerte'){ return Offre-Prendre }; if($id -eq 'finie'){ return Offre-Finir }; return Licence-Renouveler }
     if($quoi -eq 'maj'){ return Maj-Agent }
     if($quoi -eq 'bug'){ return Envoyer '/v1/bug' $o }
     if($quoi -eq 'remontees'){ return Envoyer '/v1/agent/remontees' $o }
-    if($quoi -in 'rep','act' -and $id -notin $global:LIBRES -and -not (Licence-Etat).pro){ return @{ok=$false;premium=$true} }
+    if($quoi -in 'rep','act' -and $id -notin $global:LIBRES -and -not (Licence-Etat).pro -and -not (Offre-EnCours)){ return @{ok=$false;premium=$true} }
     $t = @{rep=$global:REP;act=$global:ACT;reg=$global:REGL;ord=$global:ORD}[$quoi]
     if(-not $t -or -not $t.ContainsKey($id)){ return Rep $false "Je ne sais pas encore faire cela tout seul." }
     $e = $t[$id]

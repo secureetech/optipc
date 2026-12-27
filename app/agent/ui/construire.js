@@ -53,8 +53,8 @@ r("(ca||cause(g)&&'')+\"<p>De ce côté, tout est en ordre. Quelques questions p
 bout("const reparer=async k=>","// OptiPC fait l'étape",`const reparer=async k=>{const c=controleDe(k),x=c.t(PC);if(!x||!x.r)return;const id=x.id,[quoi,qi]=AUTREREP[id]||['rep',id],r=await deroule('Réparation en cours',x.r.e,quoi,qi);
  if(r.refus)return refuse(r,\`<button class="oui" data-v="go" data-k="\${k}">Réessayer</button><button data-v="guide" data-k="\${k}">Me guider</button>\`);
  (c.a||[]).forEach(a=>essayes.add(a));if(r.ok&&!r.vu&&id!=='jours')await lireSec(secDe(c),1);const reste=r.vu||id==='jours'?null:c.t(PC),ok=r.ok&&(id==='place'||!reste||reste.id!==id);
- if(!ok){essai(x.t,0);echecs++;noter('Réparation sans effet');bug('Réparation sans effet',x.t);return echoue(k,(r.dit&&!r.ok?r.dit+' ':"J'ai revérifié : le souci est toujours là. ")+'Je peux passer à une autre solution.')}
- essai(x.t,1);if(id==='jours'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}
+ if(!ok){offreFin(0);essai(x.t,0);echecs++;noter('Réparation sans effet');bug('Réparation sans effet',x.t);return echoue(k,(r.dit&&!r.ok?r.dit+' ':"J'ai revérifié : le souci est toujours là. ")+'Je peux passer à une autre solution.')}
+ setTimeout(offreFin,0,1);essai(x.t,1);if(id==='jours'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}
  if(reste&&reste.id!==id){const el=add(\`<p>C'est réparé. Il reste encore ceci :</p>\${carteSouci({c,x:reste})}\`,'rep');voir(el);return}
  ({impr:['file'],son:['son'],place:['place'],navig:['navig'],web:['net'],heure:['heure']}[k]||[]).forEach(a=>essayes.add(a));
  noter('Réparé automatiquement');fini("C'est fait",r.dit||((k==='impr'||c.g==='imp')?'Imprimez une seule page pour essayer.':k==='son'||c.g==='son'?'Lancez une vidéo pour essayer.':c.g==='word'?'Ouvrez Word pour essayer.':c.g==='mail'?'Regardez si vos mails arrivent et partent.':"J'ai vérifié : ce souci est réglé."),k)};
@@ -71,7 +71,7 @@ const lot=async g=>{const L=controlerG(g),bons=()=>{const v=[];for(const c of L)
 bout("const faireAct=async()=>","const dejaFait=",`const faireAct=async()=>{const{a}=enAct,ouv=a.url?[a.url,a.f()]:OUVRE[a.k]&&OUVRE[a.k]();let r;
  if(ouv){r=await appel('ouvrir',ouv[0]);r.dit=r.ok?ouv[1]:"Je n'ai pas réussi à l'ouvrir."}else if(a.multi)r=await enSuite(a);else r=await deroule('Réparation en cours',a.e,'act',a.app?'pil':a.fait||a.k,a.app?{g:a.app.g}:{g:domaine||'ecran'});
  if(r.refus)return refuse(r,'<button class="oui" data-v="act">Réessayer</button><button data-v="main">Je préfère le faire moi-même</button>');
- essayes.add(a.k);for(const s in lus)lus[s].h=0;essai(a.t,r.ok?1:0);if(!r.ok){echecs++;noter('Réparation sans effet');bug('Réparation sans effet',a.t);return echoue('act',r.dit||"Je n'ai pas réussi.")}
+ essayes.add(a.k);for(const s in lus)lus[s].h=0;essai(a.t,r.ok?1:0);if(!OUVRE[a.k]&&!a.url)setTimeout(offreFin,0,r.ok);if(!r.ok){echecs++;noter('Réparation sans effet');bug('Réparation sans effet',a.t);return echoue('act',r.dit||"Je n'ai pas réussi.")}
  noter('Réparé automatiquement');if(a.k==='redem'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}fini("C'est fait",r.dit||'Essayez maintenant.','act',a.o)};
 `);
 r("s.r.v||'D\\'accord, réparer'","s.r.v||(s.id==='jours'?'C\\'est enregistré, redémarrer':'D\\'accord, réparer')");
