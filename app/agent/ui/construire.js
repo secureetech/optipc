@@ -112,7 +112,7 @@ r("s=c&&c.t(PC);\n if(d.v==='tout')","s=c&&c.t(PC);\n if(bloque(d,s))return cart
 r("${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>`;};","${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>${p.info?'':lienArt(p.t)}`;};");
 r("<button data-a=\"themes\">Autre problème</button></div>`,'rep');\n if(r.type==='choix')","<button data-a=\"themes\">Autre problème</button></div>${lienArt('')}`,'rep');\n if(r.type==='choix')");
 // ordinateur lent et santé du disque
-r("${v.s.map(carteSouci).join('')}${pasca()}`,'rep');noter(v.s.length+","${v.s.map(carteSouci).join('')}${g==='lent'?carteAccel():''}${pasca()}`,'rep');noter(v.s.length+");
+r("${v.s.map(carteSouci).join('')}${pasca()}`,'rep');noter(v.s.length+","${v.s.map(carteSouci).join('')}${g==='lent'&&!/changer/.test((PC.txt.sante||{}).t||'')?carteAccel():''}${pasca()}`,'rep');noter(v.s.length+");
 r("if(voulu&&v.n){voulu=0;etat('Rien à régler');const o=","if(g==='lent'&&v.n&&!essayes.has('accel')){voulu=0;const el=add(`<h2>Rien n'est cassé</h2><p>Je peux quand même le rendre plus rapide.</p>${carteAccel()}${pasca()}`,'rep');voir(v.el);return}\n if(voulu&&v.n){voulu=0;etat('Rien à régler');const o=");
 r('data-v="guide" data-k="${c.k}">Me guider</button></div></div>`;','data-v="guide" data-k="${c.k}">Me guider</button>${c.k===\'sante\'?\'<button data-acc="disque">Contrôler le disque à fond</button>\':\'\'}</div></div>`;');
 // contrôles supprimés de la démo

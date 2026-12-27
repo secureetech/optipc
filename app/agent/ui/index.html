@@ -78,7 +78,7 @@ form{background:var(--carte)}#q{background:light-dark(#f3fbfc,#0c2029);border-ra
 <script>/*BASE-EN-LIGNE*/</script>
 <script>
 {
-const BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>202612272303&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;
+const BASE=window.BASE_EN_LIGNE&&window.BASE_EN_LIGNE.v>202612272306&&window.BASE_EN_LIGNE.F.length>500?window.BASE_EN_LIGNE:null;
 const F=BASE?BASE.F:[{"c":"Son","t":"Je n'ai plus de son","v":["mon pc est muet","j'entends rien","le haut parleur marche plus","plus aucun bruit"],"e":["Cliquez sur le haut-parleur en bas à droite de l'écran.","Montez le volume et vérifiez qu'il n'est pas barré.","Si vous avez des enceintes, vérifiez qu'elles sont allumées et branchées.","Redémarrez l'ordinateur."]},
 {"c":"Son","t":"Le son est trop faible","v":["j'entends mal","volume trop bas","son pas assez fort"],"e":["Cliquez sur le haut-parleur en bas à droite et montez le volume à 100.","Vérifiez aussi le volume dans la vidéo ou le logiciel.","Montez le bouton de volume de vos enceintes si elles en ont un."]},
 {"c":"Son","t":"Le son sort du mauvais appareil","v":["son dans la télé au lieu du pc","changer de haut parleur","son sort pas des enceintes"],"e":["Cliquez sur le haut-parleur en bas à droite.","Cliquez sur la petite flèche ou l'icône à côté du volume.","Choisissez l'appareil que vous voulez entendre."]},
@@ -4116,7 +4116,7 @@ const dabord=async(m,r,q,gi)=>{let g=gi||(['question','solution'].includes(r.typ
  const p=verifier(g,DIAG[g]||'Diagnostic');voir(m);const v=await p;if(!v)return;
  ouvrir(g,nomG(g),v.n,v.bons,v.s.map(z=>z.x.t));raisons=v.s.map(z=>z.x.t+'. '+z.x.d);
  const ca=/depuis|apres|hier|d un coup|avant/.test(plat(derniere))?cause(g):'';
- if(v.s.length){voulu=0;const a=v.s.filter(z=>z.x.r&&z.c.k!=='jours').length,el=add(`<h2>Rapport : ${v.s.length>1?`${v.s.length} soucis trouvés`:'1 souci trouvé'}</h2>${ca}${a>1?`<button class="verif" data-v="lot" data-g="${g}">Tout réparer d'un coup</button>`:''}${v.s.map(carteSouci).join('')}${g==='lent'?carteAccel():''}${pasca()}`,'rep');noter(v.s.length+' souci(s) détecté(s)');voir(v.s.length>2?el:v.el);;return}
+ if(v.s.length){voulu=0;const a=v.s.filter(z=>z.x.r&&z.c.k!=='jours').length,el=add(`<h2>Rapport : ${v.s.length>1?`${v.s.length} soucis trouvés`:'1 souci trouvé'}</h2>${ca}${a>1?`<button class="verif" data-v="lot" data-g="${g}">Tout réparer d'un coup</button>`:''}${v.s.map(carteSouci).join('')}${g==='lent'&&!/changer/.test((PC.txt.sante||{}).t||'')?carteAccel():''}${pasca()}`,'rep');noter(v.s.length+' souci(s) détecté(s)');voir(v.s.length>2?el:v.el);;return}
  if(g==='lent'&&v.n&&!essayes.has('accel')){voulu=0;const el=add(`<h2>Rien n'est cassé</h2><p>Je peux quand même le rendre plus rapide.</p>${carteAccel()}${pasca()}`,'rep');voir(v.el);return}
  if(voulu&&v.n){voulu=0;etat('Rien à régler');const o=outilDe(g,PC),el=add(`<h2>Tout est en ordre</h2>${htmlR(dos)}<div class="l"><button class="oui" data-a="themes">Très bien, autre question</button><button data-v="pasca">J'ai quand même un souci</button>${o?'<button data-v="outil">'+esc(o.t)+'</button>':''}</div>`,'rep');voir(v.el);;return}
  suite=null;add(r.type==='fiche'?"<p>De ce côté, rien d'anormal. Passons à la suite.</p>":v.n?ca+"<p>De ce côté, tout est en ordre. Quelques questions pour trouver la suite.</p>":ca||'<p>Commençons.</p>','rep');dire(r);voir(v.el)};
