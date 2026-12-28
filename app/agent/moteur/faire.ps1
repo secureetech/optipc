@@ -39,7 +39,7 @@ function Pilote-Neuf($o){
         if($mo -gt 400){ return Rep $false "Le bon pilote pèse $mo Mo. C'est lourd : je vous donne plutôt le lien direct." }
         $r=Maj-Installer $x[0] $l; if($r.n){ $ok=$true; $dit="J'ai installé le pilote officiel : $($l[0].Title) ($mo Mo)."; if($r.red){ $dit+=' Redémarrez quand vous pouvez.' } } } }catch{}
     if($ok){ return Rep $true $dit }
-    if($g -eq 'imp'){ $r=Imp-Remettre $i; if($r.ok){ [void](Page-Test $i.n); $r.dit="Windows n'a pas de pilote plus récent. J'ai remis l'imprimante à neuf et envoyé une page de test." }; return $r }
+    if($g -eq 'imp'){ $r=Imp-Remettre $i; if($r.ok){ if(-not $o.sanstest){ [void](Page-Test $i.n) }; $r.dit="Windows n'a pas de pilote plus récent. J'ai remis l'imprimante à neuf et envoyé une page de test." }; return $r }
     if($g -eq 'ecran'){ return Rep $false "Windows n'a pas de pilote plus récent pour cet écran." }
     $d=@(Appareil-Casse $global:CLASSES[$g]); if(-not $d.Count){ $d=@(Appareils @($global:CLASSES[$g][0])|Where-Object{ $_.InstanceId -notmatch '^(ROOT|SWD)\\' }|Select-Object -First 1) }
     if(-not $d.Count){ return Rep $false "Windows ne voit pas cet appareil. Vérifiez qu'il est branché ou allumé." }

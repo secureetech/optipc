@@ -67,6 +67,21 @@ jobs:
         timeout-minutes: 15
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 outils
+      - name: "Essai : impfond"
+        if: always()
+        timeout-minutes: 20
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 impfond
+      - name: "Essai : courrier"
+        if: always()
+        timeout-minutes: 20
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 courrier
+      - name: "Essai : fichiers"
+        if: always()
+        timeout-minutes: 20
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 fichiers
       - name: "Essai : lent"
         if: always()
         timeout-minutes: 15

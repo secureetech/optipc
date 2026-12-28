@@ -83,6 +83,8 @@ function Imp-Adresse($i){
     $h = Reg-Lire "HKLM:\SYSTEM\CurrentControlSet\Control\Print\Monitors\Standard TCP/IP Port\Ports\$($i.port)" 'HostName'
     if(-not $h){ $h = Reg-Lire "HKLM:\SYSTEM\CurrentControlSet\Control\Print\Monitors\Standard TCP/IP Port\Ports\$($i.port)" 'IPAddress' }
     if(-not $h -and $i.port -match '(\d{1,3}(\.\d{1,3}){3})'){ $h = $Matches[1] }
+    # port WSD : l'adresse est écrite dans la fiche de l'appareil
+    if(-not $h -and $i.port -like 'WSD*'){ $u=[string](Reg-Lire "HKLM:\SYSTEM\CurrentControlSet\Control\Print\Monitors\WSD Port\Ports\$($i.port)" 'Printer UUID'); if($u -match '[0-9a-fA-F-]{36}'){ $u=$Matches[0]; foreach($k in @(Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\SWD\DAFWSDProvider' -EA SilentlyContinue|Where-Object{ $_.PSChildName -like "*$u*" })){ if([string](Reg-Lire $k.PSPath 'LocationInformation') -match '(\d{1,3}(\.\d{1,3}){3})'){ $h=$Matches[1] } } } }
     [string]$h
 }
 function Imp-Marque([string]$t){ foreach($m in 'canon','epson','brother','samsung','lexmark','xerox','hp'){ if($t -match $m){ return $m } }; if($t -match 'deskjet|laserjet|officejet|envy|hewlett'){ return 'hp' }; if($t -match 'pixma'){ return 'canon' }; '' }
@@ -119,11 +121,8 @@ function Reseau-Ici { $c = Get-NetIPConfiguration -EA SilentlyContinue | Where-O
 # Cherche les imprimantes allumées sur le réseau de la maison
 function Imp-Chercher {
     $r = Reseau-Ici; if(-not $r -or -not $r.ip){ return ,@() }
-    $base = $r.ip.Substring(0,$r.ip.LastIndexOf('.')+1); $l=@()
-    foreach($n in 1..254){ $c = New-Object Net.Sockets.TcpClient; try{ $l += @{ip="$base$n";c=$c;a=$c.BeginConnect("$base$n",9100,$null,$null)} }catch{} }
-    Start-Sleep -Milliseconds 1800
-    $ok = @($l | Where-Object { $_.a.IsCompleted -and $_.c.Connected } | ForEach-Object { $_.ip }); $l | ForEach-Object { try{ $_.c.Close() }catch{} }
-    ,@($ok | ForEach-Object { @{ip=$_;m=(Imp-Modele $_)} })
+    # la box, l'ordinateur et ce qui n'est pas une imprimante sont écartés : sans modèle, on ne garde pas
+    ,@([AgentVirtuel.Imprimante]::Chercher($r.ip.Substring(0,$r.ip.LastIndexOf('.')+1),1900) | Where-Object { $_ -ne $r.box -and ($_ -ne $r.ip -or ([AgentVirtuel.Win]::Essai -and $env:AGENT_IMP)) } | ForEach-Object { $m=''; $e=[AgentVirtuel.Imprimante]::Etat($_); if($e){ $m=[string]$e.modele }; if(-not $m){ $m=Imp-Modele $_ }; @{ip=$_;m=$m} } | Where-Object { $_.m })
 }
 # Même modèle : le numéro (2710, TS3350…) doit être dans les deux noms
 function Meme-Modele([string]$a,[string]$b){ $x=[regex]::Matches($a.ToUpper(),'[A-Z]*-?\d{3,5}[A-Z]*')|ForEach-Object{$_.Value -replace '\D',''}; foreach($n in $x){ if($n -and $b -match "(?<!\d)$n(?!\d)"){ return $true } }; $false }

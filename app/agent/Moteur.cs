@@ -20,7 +20,7 @@ namespace AgentVirtuel
             _admin = admin;
             // Les modules de Windows (imprimantes, réseau) refusent de se charger sans cela sur un PC grand public. Ne vaut que pour ce programme.
             Environment.SetEnvironmentVariable("PSExecutionPolicyPreference", "RemoteSigned");
-            _source = string.Join("\r\n", new[] { "outils.ps1", "licence.ps1", "lire.ps1", "faire.ps1", "accelerer.ps1", "reglages.ps1" }.Select(n => Encoding.UTF8.GetString(Program.Ressource("moteur/" + n)).TrimStart('\uFEFF')));
+            _source = string.Join("\r\n", new[] { "outils.ps1", "licence.ps1", "lire.ps1", "faire.ps1", "accelerer.ps1", "imprimante.ps1", "courrier.ps1", "fichiers.ps1", "reglages.ps1" }.Select(n => Encoding.UTF8.GetString(Program.Ressource("moteur/" + n)).TrimStart('\uFEFF')));
             _pool = RunspaceFactory.CreateRunspacePool(1, 4);
             _pool.Open();
         }

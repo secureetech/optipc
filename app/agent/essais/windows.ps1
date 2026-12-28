@@ -61,6 +61,56 @@ $l=Agent @('licence|offerte','rep|n_proxy'); Verif 'offerte accordée' ("$(@($l|
 $l=Agent @('licence|finie','rep|n_proxy','licence|offerte','licence|x'); Verif 'bloquée après la réparation offerte' ("$(@($l|Where-Object{ $_ -like 'rep n_proxy *' }))" -match '"premium":true'); Verif 'pas de deuxième offerte' ("$(@($l|Where-Object{ $_ -like 'licence offerte *' }))" -match '"ok":false' -and "$l" -match '"offre":false')
 Remove-Item "$env:LOCALAPPDATA\AgentVirtuel\offerte.txt"; $l=Agent @('licence|offerte'); Verif 'le serveur se souvient' ("$l" -match '"ok":false')
 }
+if($partie -eq 'impfond'){
+Write-Host '== fausse imprimante allumée sur le réseau (ports 9100, 631 et SNMP)'
+$z=(Get-NetIPConfiguration|Where-Object{ $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' }|Select-Object -First 1); $ip=[string]@($z.IPv4Address)[0].IPAddress; Write-Host "adresse : $ip"
+$fi="$PWD\resultat\papier.txt"; function Papier($v){ [IO.File]::WriteAllText($fi,$v) }; Papier 'ok'
+$py=Start-Process python "app/agent/essais/imprimante.py `"$fi`" `"$PWD\resultat\recu.bin`"" -PassThru -RedirectStandardOutput resultat\py.txt -RedirectStandardError resultat\pyerr.txt; Start-Sleep 4; Get-Content resultat\pyerr.txt -EA SilentlyContinue|Select-Object -First 5|ForEach-Object{ Write-Host $_ }
+foreach($p in @(Get-Printer|Where-Object{ $_.Name -like 'HP DeskJet*' })){ Remove-Printer -Name $p.Name }
+$drv=@('Generic / Text Only','Microsoft Print To PDF'|Where-Object{ Add-PrinterDriver -Name $_ -EA SilentlyContinue; Get-PrinterDriver -Name $_ -EA SilentlyContinue })[0]; Write-Host "pilote : $drv"
+Add-PrinterPort -Name "IP_$ip" -PrinterHostAddress $ip -EA SilentlyContinue; Add-Printer -Name 'HP DeskJet 2710 series' -DriverName 'Generic / Text Only' -PortName "IP_$ip"
+$l=Agent @('lire|imp'); Verif 'encre lue' ("$l" -match 'noir 40 %'); Verif 'aucun blocage' ("$l" -notmatch '"ko":\[[^\]]*i_etat')
+Papier 'vide'; $l=Agent @('lire|imp'); Verif 'plus de papier, vu' ("$l" -match 'plus de papier'); $l=Agent @('ADMIN','act|impfond|{"imp":"HP DeskJet 2710 series"}'); Verif 'réparation : dit le papier' ("$l" -match '"guide":"imprimante pas de papier"')
+Papier 'bourrage'; $l=Agent @('lire|imp'); Verif 'bourrage vu' ("$l" -match 'papier est coinc'); Papier 'ok'
+Remove-Item resultat\recu.bin -EA SilentlyContinue; Invoke-CimMethod -InputObject (Get-CimInstance Win32_Printer -Filter "Name='HP DeskJet 2710 series'") -MethodName Pause|Out-Null; 'bloque'|Out-Printer -Name 'HP DeskJet 2710 series'
+$l=Agent @('ADMIN','act|impfond|{"imp":"HP DeskJet 2710 series"}'); Verif 'réparation complète' (@($l|Where-Object{ $_ -like 'act impfond *' }) -match '"ok":true'); Start-Sleep 3; Verif 'la page de test est arrivée à l''imprimante' ((Test-Path resultat\recu.bin) -and (Get-Item resultat\recu.bin).Length -gt 100)
+Write-Host '== mauvaise adresse : retrouvée toute seule ?'
+Add-PrinterPort -Name 'IP_192.0.2.77' -PrinterHostAddress '192.0.2.77' -EA SilentlyContinue; Set-Printer -Name 'HP DeskJet 2710 series' -PortName 'IP_192.0.2.77'
+$l=Agent @('lire|imp'); Write-Host "réseau exclu car la fausse imprimante est l'ordinateur lui-même : $l".Substring(0,90)
+$env:AGENT_IMP=$ip; $l=Agent @('lire|imp'); Verif 'mauvaise adresse vue' ("$l" -match '"ko":\[[^\]]*i_port'); $l=Agent @('ADMIN','rep|i_port|{"imp":"HP DeskJet 2710 series"}'); Verif 'adresse corrigée' ((Get-Printer -Name 'HP DeskJet 2710 series').PortName -eq "IP_$ip" -and "$l" -match '"ok":true')
+Write-Host '== aucune imprimante installée : installée toute seule ?'
+foreach($p in @(Get-Printer|Where-Object{ $_.Name -like 'HP DeskJet*' })){ Remove-Printer -Name $p.Name }; $l=Agent @('ADMIN','act|impajout'); $n=@(Get-Printer|Where-Object{ $_.Name -like 'HP DeskJet*' }); foreach($p in $n){ Write-Host "  installée : $($p.Name), $($p.DriverName), $($p.PortName)" }; Verif 'imprimante installée toute seule' ($n.Count -eq 1)
+$env:AGENT_IMP=''; Write-Host '== service cassé'; Stop-Service Spooler -Force; Remove-Item "$env:windir\System32\spool\PRINTERS" -Recurse -Force -EA SilentlyContinue; Set-Service Spooler -StartupType Disabled
+$l=Agent @('ADMIN','rep|i_serv','rep|i_crash'); Verif 'service réparé' ((Get-Service Spooler).Status -eq 'Running' -and (Test-Path "$env:windir\System32\spool\PRINTERS")); Verif 'pilotes isolés' ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers').PrintDriverIsolationOverrideCompat -eq 1)
+$py|Stop-Process -Force -EA SilentlyContinue; Get-Content resultat\pyerr.txt -EA SilentlyContinue|Select-Object -Last 5|ForEach-Object{ Write-Host "py : $_" }
+}
+if($partie -eq 'courrier'){
+Write-Host '== Outlook fabriqué'
+$b='HKCU:\Software\Microsoft\Office\16.0\Outlook'; $k="$b\Profiles\Outlook\9375CFF0413111d3B88A00104B2A6676\00000002"; New-Item $k -Force|Out-Null; Set-ItemProperty $b DefaultProfile 'Outlook'
+function Bin($n,$v){ New-ItemProperty $k -Name $n -PropertyType Binary -Value ([Text.Encoding]::Unicode.GetBytes($v+[char]0)) -Force|Out-Null }; Bin 'Email' 'jean@orange.fr'; Bin 'IMAP Server' 'imap.faux.invalid'; Bin 'SMTP Server' 'smtp.faux.invalid'; Set-ItemProperty $k 'IMAP Port' 143 -Type DWord; Set-ItemProperty $k 'SMTP Port' 25 -Type DWord
+New-Item 'HKCU:\Software\Microsoft\Office\Outlook\Addins\Truc.Module' -Force|Out-Null; Set-ItemProperty 'HKCU:\Software\Microsoft\Office\Outlook\Addins\Truc.Module' LoadBehavior 3 -Type DWord; Set-ItemProperty 'HKCU:\Software\Microsoft\Office\Outlook\Addins\Truc.Module' FriendlyName 'Truc'
+Remove-Item "$env:APPDATA\Thunderbird" -Recurse -Force -EA SilentlyContinue
+$l=Agent @('lire|mail'); Verif 'Outlook vu' ("$l" -match '"mailapp":"oc"'); Verif 'serveurs faux vus' ("$l" -match 'm_ent' -and "$l" -match 'm_sor' -and "$l" -match 'imap.faux.invalid')
+$l=Agent @('rep|m_ent','rep|m_sor','rep|m_compl'); $g=Get-Item $k; $h=[Text.Encoding]::Unicode.GetString($g.GetValue('IMAP Server')).TrimEnd([char]0); $s=[Text.Encoding]::Unicode.GetString($g.GetValue('SMTP Server')).TrimEnd([char]0); Write-Host "  entrant $h $($g.GetValue('IMAP Port')), sortant $s $($g.GetValue('SMTP Port'))"
+Verif 'serveur entrant officiel' ($h -eq 'imap.orange.fr' -and $g.GetValue('IMAP Port') -eq 993); Verif 'serveur sortant officiel' ($s -eq 'smtp.orange.fr' -and $g.GetValue('SMTP Port') -eq 465); Verif 'copie du profil' (Test-Path "$env:LOCALAPPDATA\AgentVirtuel\outlook-profil.reg"); Verif 'module coupé' ((Get-ItemProperty 'HKCU:\Software\Microsoft\Office\Outlook\Addins\Truc.Module').LoadBehavior -eq 2)
+Write-Host '== Thunderbird : connexion Microsoft et remise à neuf'
+Remove-Item $b -Recurse -Force; $t="$env:APPDATA\Thunderbird"; $d="$t\Profiles\a.default-release"; New-Item -ItemType Directory -Force "$d\ImapMail\x","$d\Mail\Local Folders"|Out-Null; [IO.File]::WriteAllText("$t\profiles.ini","[InstallD78]`r`nDefault=Profiles/a.default-release`r`n")
+[IO.File]::WriteAllText("$d\prefs.js",(@('user_pref("mail.identity.id1.useremail", "jean@hotmail.fr");','user_pref("mail.server.server1.hostname", "outlook.office365.com");','user_pref("mail.server.server1.port", 993);','user_pref("mail.server.server1.socketType", 3);','user_pref("mail.server.server1.type", "imap");','user_pref("mail.server.server1.userName", "jean@hotmail.fr");','user_pref("mail.server.server1.authMethod", 3);','user_pref("mail.smtpserver.smtp1.hostname", "smtp-mail.outlook.com");','user_pref("mail.smtpserver.smtp1.port", 587);','user_pref("mail.smtpserver.smtp1.try_ssl", 2);','user_pref("mail.smtpserver.smtp1.username", "jean@hotmail.fr");') -join "`n")); 'x'|Set-Content "$d\ImapMail\x\INBOX.msf"; 'mails'|Set-Content "$d\ImapMail\x\INBOX"; 'x'|Set-Content "$d\global-messages-db.sqlite"
+$l=Agent @('lire|mail'); Verif 'ancienne connexion vue' ("$l" -match '"ko":\[[^\]]*t_mod'); $l=Agent @('act|mailfond|{"app":"tb"}'); $p=Get-Content "$d\prefs.js" -Raw; Verif 'connexion moderne' (([regex]::Matches($p,'authMethod", 10\)')).Count -eq 2); Verif 'index à neuf, mails gardés' (-not (Test-Path "$d\ImapMail\x\INBOX.msf") -and (Test-Path "$d\ImapMail\x\INBOX") -and -not (Test-Path "$d\global-messages-db.sqlite"))
+Write-Host '== Word fantôme et erreurs prévues'
+$l=Agent @('act|tboauth','act|pj','act|outlscan','rep|w_fant','rep|m_fant','rep|m_ost','ADMIN','act|officefond'); Verif 'aucune erreur interne' (-not @($l|Where-Object{ $_ -match '"detail":"[^"]' }).Count); $l|Where-Object{ $_ -match '"detail":"[^"]' }|ForEach-Object{ Write-Host "  $_" }
+}
+if($partie -eq 'fichiers'){
+Write-Host '== fichiers'
+$d="$PWD\resultat\Mes fichiers été"; New-Item -ItemType Directory -Force $d|Out-Null; python app/agent/essais/fichiers.py "$d"; & tar.exe --version|ForEach-Object{ Write-Host $_ }
+function Fich($n){ $f=("$d\$n" -replace '\\','\\'); "$(Agent @("act|fichier|{""f"":""$f""}"))" }
+foreach($t in @('bon.pdf','bon'),@('coupe.pdf','incomplet'),@('sale.pdf','abime'),@('page.pdf','page'),@('faux.pdf','danger'),@('photo.pdf','nom'),@('vide.pdf','vide'),@('protege.pdf','protege'),@('bon.zip','bon'),@('abime.zip','abime'),@('coupe.zip','abime'),@('mdp.zip','motdepasse'),@('doc.docx','bon'),@('coupe.docx','abime')){ Verif "$($t[0]) : $($t[1])" ((Fich $t[0]) -match "`"etat`":`"$($t[1])`"") }
+function Rep-Fich($n){ $f=("$d\$n" -replace '\\','\\'); "$(Agent @("act|fichierok|{""f"":""$f""}"))" }
+$x=Rep-Fich 'bon.zip'; Verif 'zip sorti' (@(Get-ChildItem "$d\bon" -File -EA SilentlyContinue).Count -eq 5); $x=Rep-Fich 'coupe.zip'; Verif 'zip coupé : une partie sauvée' (@(Get-ChildItem "$d\coupe" -File -EA SilentlyContinue).Count -ge 1)
+$x=Rep-Fich 'sale.pdf'; Verif 'pdf nettoyé' ((Test-Path "$d\sale (réparé).pdf") -and (Get-Content "$d\sale (réparé).pdf" -TotalCount 1) -like '%PDF*'); $x=Rep-Fich 'photo.pdf'; Verif 'bon nom' (Test-Path "$d\photo.jpg")
+if(Test-Path "$d\bon.7z"){ $x=Rep-Fich 'bon.7z'; Verif '7z sorti' (@(Get-ChildItem "$d\bon (2)" -File -EA SilentlyContinue).Count -ge 1) }
+$x=Rep-Fich 'mdp.zip'; Verif 'zip avec mot de passe : 7-Zip' ($x -match '7-Zip est ouvert'); Get-Process 7zFM,msedge,explorer -EA SilentlyContinue|Where-Object{ $_.ProcessName -ne 'explorer' }|Stop-Process -Force -EA SilentlyContinue
+}
 if($partie -eq 'lent'){
 Write-Host '== accélérer, puis remettre comme avant'
 $ru='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $rm='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'; $au='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'; $am='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'; $af='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder'

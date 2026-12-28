@@ -318,7 +318,7 @@ function Invoke-OptiPCWeb($url, $method, $bodyObj, $timeoutSec) {
         @{ ok = $false; status = $code; error = $ex.Message; server = $srvMsg; serverMessage = $human }
     }
 }
-$global:VERSION='1.2.0'
+$global:VERSION='1.3.0'
 function Get-OptiPCVersion { $global:VERSION }
 function Licence-Racine { if($env:AGENT_LAD){ $env:AGENT_LAD } else { $env:LOCALAPPDATA } }
 function Get-LicenseTokenFile { $global:JETON }
@@ -377,4 +377,4 @@ function Prix-Agent { try{ $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+'/v1/prix') 
 # Nouvelle version : seulement pour l'agent installé seul. Avec OptiPC, c'est OptiPC qui le met à jour.
 function Maj-Agent { $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+"/v1/agent/update?version=$global:VERSION&machine=$(Get-MachineFingerprint)") 'GET' $null 15; $seul=[Diagnostics.Process]::GetCurrentProcess().MainModule.FileName -notmatch '\\OptiPC'; @{ok=$true;maj=[bool]($seul -and $r.ok -and $r.data.update_available)} }
 # Ce qui reste gratuit : sauver un document, analyser les virus, rallumer la protection, redémarrer.
-$global:LIBRES='w_recup','p_ext','analyse','def','redem','disque','remets'
+$global:LIBRES='w_recup','p_ext','analyse','def','redem','disque','remets','fichier'

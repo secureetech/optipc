@@ -129,6 +129,11 @@ namespace AgentVirtuel
                 else if (quoi == "journal") { var f = Path.Combine(Program.Dossier, "journal.txt"); rep = Moteur.Json.Serialize(new { ok = true, dit = File.Exists(f) ? File.ReadAllText(f) : "" }); }
                 else if (quoi == "bouee") { if (id == "montrer" || id == "cacher") Bouee.Regler(id == "montrer"); rep = Moteur.Json.Serialize(new { ok = true, cachee = Bouee.Cachee }); }
                 else if (quoi == "suite") rep = await Task.Run(() => Suites(id, p));
+                else if (quoi == "choisir")
+                {
+                    using (var o = new OpenFileDialog { Title = "Choisissez le fichier qui pose problème", CheckFileExists = true, DereferenceLinks = true, Filter = "Tous les fichiers|*.*", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads") })
+                        rep = o.ShowDialog(this) == DialogResult.OK ? Moteur.Json.Serialize(new { ok = true, f = o.FileName }) : "{\"ok\":false}";
+                }
                 else if (quoi == "garder") { Garder(p); rep = "{\"ok\":true}"; }
                 else if (v("adm") == "1") rep = await Task.Run(() => _aide.Appeler(quoi, id, p));
                 else rep = await Task.Run(() => _moteur.Value.Appeler(quoi, id, p));

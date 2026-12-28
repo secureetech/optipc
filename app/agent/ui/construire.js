@@ -72,9 +72,9 @@ const lot=async g=>{const L=controlerG(g),bons=()=>{const v=[];for(const c of L)
  const el=add(\`\${htmlR(dos)}\${dits.length?\`<ul>\${[...new Set(dits)].map(t=>\`<li>\${esc(t)}</li>\`).join('')}</ul>\`:''}\${reste.length?\`<p>Il reste \${reste.length>1?'ces points':'ce point'}. J'ai besoin de vous.</p>\${reste.map(carteSouci).join('')}\`:''}<p class="pas">\${g?'Essayez. Est-ce que cela marche maintenant ?':'Est-ce que tout va bien maintenant ?'}</p><div class="l"><button class="oui" data-v="bon">Oui, ça marche</button><button data-v="rate" data-k="\${g||suite?'act':'libre'}">\${g?"Rien n'a changé":"J'ai encore un souci"}</button></div>\`,'rep');voir(el);};
 `);
 bout("const faireAct=async()=>","const dejaFait=",`const faireAct=async()=>{const{a}=enAct,ouv=a.url?[a.url,a.f()]:OUVRE[a.k]&&OUVRE[a.k]();let r;
- if(ouv){r=await appel('ouvrir',ouv[0]);r.dit=r.ok?ouv[1]:"Je n'ai pas réussi à l'ouvrir."}else if(a.multi)r=await enSuite(a);else r=await deroule('Réparation en cours',a.e,'act',a.app?'pil':a.fait||a.k,a.app?{g:a.app.g}:{g:domaine||'ecran'});
+ if(ouv){r=await appel('ouvrir',ouv[0]);r.dit=r.ok?ouv[1]:"Je n'ai pas réussi à l'ouvrir."}else if(a.multi)r=await enSuite(a);else r=await deroule('Réparation en cours',a.e,'act',a.app?'pil':a.fait||a.k,a.p||(a.app?{g:a.app.g}:{g:domaine||'ecran'}));
  if(r.refus)return refuse(r,'<button class="oui" data-v="act">Réessayer</button><button data-v="main">Je préfère le faire moi-même</button>');
- essayes.add(a.k);for(const s in lus)lus[s].h=0;essai(a.t,r.ok?1:0);if(!OUVRE[a.k]&&!a.url)setTimeout(offreFin,0,r.ok&&!r.stop);if(!r.ok){echecs++;noter('Réparation sans effet');bug('Réparation sans effet',a.t);return echoue('act',r.dit||"Je n'ai pas réussi.")}
+ essayes.add(a.k);for(const s in lus)lus[s].h=0;essai(a.t,r.ok?1:0);if(!OUVRE[a.k]&&!a.url)setTimeout(offreFin,0,r.ok&&!r.stop);if(!r.ok&&r.guide){const f=add('<h2>C\\'est l\\'imprimante qui attend</h2><p>'+esc(r.dit)+'</p><div class="l"><button class="oui" data-v="act">C\\'est fait, réessayer</button><button data-acc="aller" data-q="'+esc(r.guide)+'">Me montrer comment</button></div>','rep');voir(f);return}if(!r.ok){echecs++;noter('Réparation sans effet');bug('Réparation sans effet',a.t);return echoue('act',r.dit||"Je n'ai pas réussi.")}
  noter('Réparé automatiquement');if(a.k==='redem'){const f=add('<p class="pas">'+esc(r.dit)+'</p>','rep');voir(f);return}if(r.stop){const f=add('<h2>Sauvez d\\'abord vos fichiers</h2><p>'+esc(r.dit)+'</p><div class="l"><button class="oui" data-acc="aller" data-q="sauvegarder mes photos">Comment copier mes fichiers</button><button data-acc="disque">Voir l\\'état du disque</button></div>','rep');voir(f);return}fini("C'est fait",r.dit||'Essayez maintenant.','act',a.o)};
 `);
 r("s.r.v||'D\\'accord, réparer'","s.r.v||(s.id==='jours'?'C\\'est enregistré, redémarrer':'D\\'accord, réparer')");
@@ -112,9 +112,11 @@ r("s=c&&c.t(PC);\n if(d.v==='tout')","s=c&&c.t(PC);\n if(bloque(d,s))return cart
 r("${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>`;};","${p.k?'<button data-p=\"-1\">Revenir</button>':''}</div>${p.info?'':lienArt(p.t)}`;};");
 r("<button data-a=\"themes\">Autre problème</button></div>`,'rep');\n if(r.type==='choix')","<button data-a=\"themes\">Autre problème</button></div>${lienArt('')}`,'rep');\n if(r.type==='choix')");
 // ordinateur lent et santé du disque
-r("${v.s.map(carteSouci).join('')}${pasca()}`,'rep');noter(v.s.length+","${v.s.map(carteSouci).join('')}${g==='lent'&&!/changer/.test((PC.txt.sante||{}).t||'')?carteAccel():''}${pasca()}`,'rep');noter(v.s.length+");
-r("if(voulu&&v.n){voulu=0;etat('Rien à régler');const o=","if(g==='lent'&&v.n&&!essayes.has('accel')){voulu=0;const el=add(`<h2>Rien n'est cassé</h2><p>Je peux quand même le rendre plus rapide.</p>${carteAccel()}${pasca()}`,'rep');voir(v.el);return}\n if(voulu&&v.n){voulu=0;etat('Rien à régler');const o=");
+r("${v.s.map(carteSouci).join('')}${pasca()}`,'rep');noter(v.s.length+","${v.s.map(carteSouci).join('')}${carteG(g)}${pasca()}`,'rep');noter(v.s.length+");
+r("if(voulu&&v.n){voulu=0;etat('Rien à régler');const o=","if(rienVu(g,q||derniere,v))return;\n if(voulu&&v.n){voulu=0;etat('Rien à régler');const o=");
 r('data-v="guide" data-k="${c.k}">Me guider</button></div></div>`;','data-v="guide" data-k="${c.k}">Me guider</button>${c.k===\'sante\'?\'<button data-acc="disque">Contrôler le disque à fond</button>\':\'\'}</div></div>`;');
+r('<button data-a="themes">Autre sujet</button></div>`','<button data-acc="fichier">Un fichier ne s\'ouvre pas</button><button data-a="themes">Autre sujet</button></div>`');
+r("const el=montre(r);return el};","const el=montre(r);if(r.type==='bilan'&&domaine&&carteG(domaine))add(carteG(domaine),'rep');return el};");
 // contrôles supprimés de la démo
 s=s.replace(/PCS\.soucis\.hist=[^\n]*?choisirPC\('soucis'\);/,'');
 s=s.replace(/Dans la maquette, l'ordinateur est fictif[^\n]*/,'').replace(' (remplace le PC fictif de la maquette)','');if(/maquette/i.test(s))throw Error('reste maquette');
