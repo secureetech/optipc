@@ -22,8 +22,10 @@ function Net-Fond {
 
 # ── mises à jour ──
 function Maj-Fond {
-    foreach($s in 'wuauserv','bits','cryptsvc','msiserver','usosvc'){ Stop-Service $s -Force -EA SilentlyContinue }; Start-Sleep 2
-    foreach($d in "$env:windir\SoftwareDistribution","$env:windir\System32\catroot2"){ Essaye { if(Test-Path "$d.agent"){ Remove-Item "$d.agent" -Recurse -Force }; Rename-Item $d "$(Split-Path $d -Leaf).agent" -EA Stop } }
+    # Windows relance parfois ces services pendant l'opération : on réessaie, puis on vide le dossier à la place
+    foreach($d in "$env:windir\SoftwareDistribution","$env:windir\System32\catroot2"){ $fait=$false; for($k=0;$k -lt 4 -and -not $fait;$k++){ foreach($s in 'usosvc','wuauserv','dosvc','bits','cryptsvc','msiserver'){ Stop-Service $s -Force -EA SilentlyContinue }; Get-Process TiWorker,MoUsoCoreWorker,UsoClient -EA SilentlyContinue|Stop-Process -Force -EA SilentlyContinue; Start-Sleep 2
+        try{ if(Test-Path "$d.agent"){ Remove-Item "$d.agent" -Recurse -Force -EA Stop }; Rename-Item $d "$(Split-Path $d -Leaf).agent" -EA Stop; $fait=$true }catch{} }
+        if(-not $fait){ foreach($x in $(if($d -like '*Distribution'){"$d\Download","$d\DataStore"}else{$d})){ Get-ChildItem $x -Force -EA SilentlyContinue|Remove-Item -Recurse -Force -EA SilentlyContinue } } }
     Essaye { Get-ChildItem "$env:ALLUSERSPROFILE\Microsoft\Network\Downloader" -Filter 'qmgr*' -Force|Remove-Item -Force -EA SilentlyContinue }
     foreach($n in 'DisableWindowsUpdateAccess','NoWindowsUpdate'){ if(-not (Domaine)){ Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' $n -EA SilentlyContinue } }; Hosts-Sain|Out-Null
     Services-Ranimer ([ordered]@{cryptsvc='Automatic';bits='Manual';msiserver='Manual';usosvc='Automatic';wuauserv='Manual'}); [void](Executer 'dism.exe' '/Online /Cleanup-Image /RestoreHealth' 3600)

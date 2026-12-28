@@ -142,7 +142,7 @@ $k=@($l|Where-Object{ $_ -match '"detail":"[^"]' }); foreach($x in $k){ Write-Ho
 if($partie -eq 'majfond'){
 Write-Host '== mises à jour remises à neuf'
 $script:attente=2100000
-Set-Service wuauserv -StartupType Disabled; $l=Agent @('ADMIN','act|majfond'); Verif 'service rallumé' ((Get-CimInstance Win32_Service -Filter "Name='wuauserv'").StartMode -ne 'Disabled'); Verif 'réserve neuve' (Test-Path "$env:windir\SoftwareDistribution.agent"); Verif 'pas d''erreur interne' ("$l" -notmatch '"detail":"[^"]')
+New-Item -ItemType Directory "$env:windir\SoftwareDistribution\Download" -Force|Out-Null; 'x'|Set-Content "$env:windir\SoftwareDistribution\Download\temoin.txt"; Set-Service wuauserv -StartupType Disabled; $l=Agent @('ADMIN','act|majfond'); Verif 'service rallumé' ((Get-CimInstance Win32_Service -Filter "Name='wuauserv'").StartMode -ne 'Disabled'); Verif 'réserve neuve' (-not (Test-Path "$env:windir\SoftwareDistribution\Download\temoin.txt")); Verif 'pas d''erreur interne' ("$l" -notmatch '"detail":"[^"]')
 }
 if($partie -eq 'lent'){
 Write-Host '== accélérer, puis remettre comme avant'

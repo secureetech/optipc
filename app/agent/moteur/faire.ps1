@@ -100,7 +100,7 @@ function Tb-Serveurs([string]$quoi){
     $r=Tb-Ecrire $v; if($r.ok){ $r.dit='Les réglages officiels sont remis. Thunderbird peut vous redemander votre mot de passe : c''est normal.' }; $r
 }
 # Disque : le bon entretien selon le type. Un SSD ne se défragmente pas, cela l'use pour rien.
-function Disque-Optimiser { $d=Disque-Windows; $l=($env:SystemDrive)[0]; if($d.type -eq 'HDD'){ Optimize-Volume -DriveLetter $l -Defrag -EA Stop; Rep $true 'Votre disque dur est défragmenté.' } elseif(-not $d.type){ Optimize-Volume -DriveLetter $l -EA Stop; Rep $true "Windows a fait l'entretien qui convient à ce disque." } else { Optimize-Volume -DriveLetter $l -ReTrim -EA Stop; Rep $true "Votre disque est un SSD : il ne faut pas le défragmenter, cela l'use. J'ai fait son entretien normal à la place (TRIM)." } }
+function Disque-Optimiser { $d=Disque-Windows; $l=($env:SystemDrive)[0]; if($d.type -eq 'HDD'){ Optimize-Volume -DriveLetter $l -Defrag -EA Stop; Rep $true 'Votre disque dur est défragmenté.' } elseif(-not $d.type){ try{ Optimize-Volume -DriveLetter $l -EA Stop }catch{ [void](Executer 'defrag.exe' "$($l): /L" 1800) }; Rep $true "Windows a fait l'entretien qui convient à ce disque." } else { try{ Optimize-Volume -DriveLetter $l -ReTrim -EA Stop }catch{ [void](Executer 'defrag.exe' "$($l): /L" 1800) }; Rep $true "Votre disque est un SSD : il ne faut pas le défragmenter, cela l'use. J'ai fait son entretien normal à la place (TRIM)." } }
 # cleanmgr, avec seulement les cases sans risque : ni Corbeille, ni Téléchargements, ni ancienne version de Windows.
 function Disque-Nettoyer {
     $av=(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'").FreeSpace; $k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
