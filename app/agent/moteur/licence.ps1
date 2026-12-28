@@ -377,4 +377,4 @@ function Prix-Agent { try{ $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+'/v1/prix') 
 # Nouvelle version : seulement pour l'agent installé seul. Avec OptiPC, c'est OptiPC qui le met à jour.
 function Maj-Agent { $r=Invoke-OptiPCWeb ((Get-OptiPCApiBase)+"/v1/agent/update?version=$global:VERSION&machine=$(Get-MachineFingerprint)") 'GET' $null 15; $seul=[Diagnostics.Process]::GetCurrentProcess().MainModule.FileName -notmatch '\\OptiPC'; @{ok=$true;maj=[bool]($seul -and $r.ok -and $r.data.update_available)} }
 # Ce qui reste gratuit : sauver un document, analyser les virus, rallumer la protection, redémarrer.
-$global:LIBRES='w_recup','p_ext','analyse','def','redem','disque','remets','fichier'
+$global:LIBRES='w_recup','p_ext','analyse','def','redem','disque','remets','fichier','retour'

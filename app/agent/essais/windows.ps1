@@ -111,6 +111,22 @@ $x=Rep-Fich 'sale.pdf'; Verif 'pdf nettoyé' ((Test-Path "$d\sale (réparé).pdf
 if(Test-Path "$d\bon.7z"){ $x=Rep-Fich 'bon.7z'; Verif '7z sorti' (@(Get-ChildItem "$d\bon (2)" -File -EA SilentlyContinue).Count -ge 1) }
 $x=Rep-Fich 'mdp.zip'; Verif 'zip avec mot de passe : 7-Zip' ($x -match '7-Zip est ouvert'); Get-Process 7zFM,msedge,explorer -EA SilentlyContinue|Where-Object{ $_.ProcessName -ne 'explorer' }|Stop-Process -Force -EA SilentlyContinue
 }
+if($partie -eq 'fonds'){
+Write-Host '== une réparation complète par sujet, sur des pannes fabriquées'
+$h="$env:windir\System32\drivers\etc\hosts"; Add-Content $h "`r`n10.9.9.9 www.google.com`r`n10.1.1.1 monserveur"; $pc='HKLM:\SOFTWARE\Policies\Google\Chrome'; New-Item "$pc\ExtensionInstallForcelist" -Force|Out-Null; Set-ItemProperty $pc HomepageLocation 'http://pub.invalid'; Set-ItemProperty "$pc\ExtensionInstallForcelist" '1' 'aaaa'
+$pi='HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'; Set-ItemProperty $pi ProxyEnable 1; Set-ItemProperty $pi ProxyServer '127.0.0.1:9'
+$sh=(New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Chrome.lnk"); $sh.TargetPath="$env:ProgramFiles\Google\Chrome\Application\chrome.exe"; $sh.Arguments='http://pub.invalid'; $sh.Save()
+$l=Agent @('act|navfond'); $l+=Agent @('ADMIN','act|navfond'); Verif 'site détourné enlevé, le reste gardé' ((Get-Content $h -Raw) -notmatch 'google' -and (Get-Content $h -Raw) -match 'monserveur'); Verif 'page imposée enlevée' ($null -eq (Get-ItemProperty $pc).HomepageLocation -and -not (Test-Path "$pc\ExtensionInstallForcelist")); Verif 'proxy enlevé' ((Get-ItemProperty $pi).ProxyEnable -eq 0); Verif 'raccourci nettoyé' ((New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Chrome.lnk").Arguments -eq '')
+Set-Service Dnscache -StartupType Disabled -EA SilentlyContinue; $l=Agent @('act|netfond'); $l+=Agent @('ADMIN','act|netfond'); Verif 'Internet réparé' (@($l|Where-Object{ $_ -like 'act netfond *' })[-1] -match '"ok":true')
+New-Item 'HKCU:\Software\Classes\.exe' -Force|Out-Null; Set-ItemProperty 'HKCU:\Software\Classes\.exe' '(default)' 'txtfile'; $l=Agent @('act|menufond','act|vign','act|appfond'); Verif '.exe remis' (-not (Test-Path 'HKCU:\Software\Classes\.exe')); Verif 'menu remis' (@($l|Where-Object{ $_ -like 'act menufond *' }) -match '"ok":true')
+$d="$PWD\resultat\Interdit"; New-Item -ItemType Directory $d -Force|Out-Null; 'a'|Set-Content "$d\a.txt"; [void](icacls $d /inheritance:r /grant 'SYSTEM:(OI)(CI)F'); [void](icacls $d /setowner SYSTEM /T); $q='act|droits|{"f":"'+($d -replace '\\','\\')+'"}'; $l=Agent @('ADMIN',$q); $ok=$false; try{ $ok=[bool](Get-Content "$d\a.txt" -EA Stop) }catch{}; Verif 'droits rendus' $ok; $l=Agent @('ADMIN','act|droits|{"f":"C:\\Windows\\System32"}'); Verif 'Windows protégé' ("$l" -match '"ok":false')
+$l=Agent @('act|sonfond','act|micfond','act|bluefond','act|clavfond','act|sourisfond','act|ecranfond','act|odfond'); $l+=Agent @('ADMIN','act|sonfond','act|micfond','act|bluefond','act|clavfond','act|sourisfond','act|ecranfond','act|usbfond','act|cd','act|polices','act|majdebit','act|appfond')
+$k=@($l|Where-Object{ $_ -match '"detail":"[^"]' }); foreach($x in $k){ Write-Host "  ERREUR $x" }; Verif 'aucune erreur interne' (-not $k.Count)
+}
+if($partie -eq 'majfond'){
+Write-Host '== mises à jour remises à neuf'
+Set-Service wuauserv -StartupType Disabled; $l=Agent @('ADMIN','act|majfond'); Verif 'service rallumé' ((Get-CimInstance Win32_Service -Filter "Name='wuauserv'").StartMode -ne 'Disabled'); Verif 'réserve neuve' (Test-Path "$env:windir\SoftwareDistribution.agent"); Verif 'pas d''erreur interne' ("$l" -notmatch '"detail":"[^"]')
+}
 if($partie -eq 'lent'){
 Write-Host '== accélérer, puis remettre comme avant'
 $ru='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $rm='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'; $au='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'; $am='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'; $af='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder'
@@ -140,7 +156,7 @@ $f=Get-Content app/agent/ui/fait.json -Raw -Encoding UTF8|ConvertFrom-Json
 $l=Agent @($f.reg|ForEach-Object{ "reg|$_" })
 $l+=Agent @($f.ord|Where-Object{ $_ -notmatch 'teind|edémar|eille|errouill' }|ForEach-Object{ "ord|$_" })
 $l+=Agent @($f.rep|Where-Object{ $_ -notin 'jours' }|ForEach-Object{ "rep|$_" })
-$l+=Agent @($f.act|Where-Object{ $_ -notin 'redem' }|ForEach-Object{ "act|$_" })
+$l+=Agent @($f.act|Where-Object{ $_ -notin 'redem','retour' }|ForEach-Object{ "act|$_" })
 $k=@($l|Where-Object{ $_ -match '"detail"' }); Write-Host "ERREURS INTERNES : $($k.Count) sur $(@($l).Count)"; $k|ForEach-Object{ Write-Host "  ERREUR $_" }
 }
 if($partie -eq 'tout'){
@@ -148,7 +164,7 @@ Write-Host '== tous les réglages, ordres et réparations'
 $f=Get-Content app/agent/ui/fait.json -Raw -Encoding UTF8|ConvertFrom-Json
 $l=Agent (@('ADMIN')+@($f.reg|ForEach-Object{ "reg|$_" })+@($f.ord|Where-Object{ $_ -notmatch 'teind|edémar|eille|errouill' }|ForEach-Object{ "ord|$_" }))
 $l+=Agent (@('ADMIN')+@($f.rep|Where-Object{ $_ -notin 'jours','n_wifi','n_carte','w_fich','w_compl','j_fic','sante' }|ForEach-Object{ "rep|$_" }))
-$l+=Agent (@('ADMIN')+@($f.act|Where-Object{ $_ -notin 'redem','sys','maj','office','officeplus','propre','entretien','chk','net','compo','arret','analyse','pil' }|ForEach-Object{ "act|$_" }))
+$l+=Agent (@('ADMIN')+@($f.act|Where-Object{ $_ -notin 'redem','sys','maj','office','officeplus','propre','entretien','chk','net','compo','arret','analyse','pil','majfond','winfond','appfond','logi','vlc','java','libre','outlscan','ost','officefond','impfond','impajout','ecranfond','odfond','retour' }|ForEach-Object{ "act|$_" }))
 $k=@($l|Where-Object{ $_ -match '"detail"' }); Write-Host "ERREURS INTERNES : $($k.Count) sur $(@($l).Count)"; $k|ForEach-Object{ Write-Host "  ERREUR $_" }
 }
 $j="$env:LOCALAPPDATA\AgentVirtuel\journal.txt"; if(Test-Path $j){ Write-Host '== journal'; Get-Content $j -Encoding UTF8|Select-Object -First 120|ForEach-Object{ Write-Host $_ } ; Copy-Item $j resultat\ }

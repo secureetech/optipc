@@ -131,7 +131,10 @@ namespace AgentVirtuel
                 else if (quoi == "suite") rep = await Task.Run(() => Suites(id, p));
                 else if (quoi == "choisir")
                 {
-                    using (var o = new OpenFileDialog { Title = "Choisissez le fichier qui pose problème", CheckFileExists = true, DereferenceLinks = true, Filter = "Tous les fichiers|*.*", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads") })
+                    if (id == "dossier")
+                        using (var o = new FolderBrowserDialog { Description = "Choisissez le dossier qui refuse de s'ouvrir", ShowNewFolderButton = false })
+                            rep = o.ShowDialog(this) == DialogResult.OK ? Moteur.Json.Serialize(new { ok = true, f = o.SelectedPath }) : "{\"ok\":false}";
+                    else using (var o = new OpenFileDialog { Title = "Choisissez le fichier qui pose problème", CheckFileExists = true, DereferenceLinks = true, Filter = "Tous les fichiers|*.*", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads") })
                         rep = o.ShowDialog(this) == DialogResult.OK ? Moteur.Json.Serialize(new { ok = true, f = o.FileName }) : "{\"ok\":false}";
                 }
                 else if (quoi == "garder") { Garder(p); rep = "{\"ok\":true}"; }

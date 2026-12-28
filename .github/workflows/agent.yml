@@ -7,7 +7,7 @@ on:
 jobs:
   verifier:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -82,6 +82,11 @@ jobs:
         timeout-minutes: 20
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 fichiers
+      - name: "Essai : fonds"
+        if: always()
+        timeout-minutes: 25
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 fonds
       - name: "Essai : lent"
         if: always()
         timeout-minutes: 15
@@ -92,6 +97,11 @@ jobs:
         timeout-minutes: 15
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 client
+      - name: "Essai : majfond"
+        if: always()
+        timeout-minutes: 25
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 majfond
       - name: "Essai : tout"
         if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 25
