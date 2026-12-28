@@ -11,7 +11,7 @@ function Materiel-Fond($o){
     foreach($d in $c){ if(Appareil-Neuf $d){ $f+=[string]$d.FriendlyName } }
     $red=$false; Essaye { $x=Pilotes-Chercher '.' ''; $l=@($x[1]|Where-Object{ $_ }|Select-Object -First 8); if($l.Count -and (($l|ForEach-Object{ $_.MaxDownloadSize }|Measure-Object -Sum).Sum/1MB) -lt 1500){ $r=Maj-Installer $x[0] $l; if($r.n){ $script:pn=$r.n; $script:pr=$r.red } } }
     $r=@(Get-PnpDevice -PresentOnly -EA SilentlyContinue|Where-Object{ $_.Status -eq 'Error' -and [string]$_.Problem -notmatch '^22$|CM_PROB_DISABLED' }); $n=[int]$script:pn; $t=@(); if(@($f|Where-Object{ $_ }).Count){ $t+="J'ai remis à neuf : $(@($f|Where-Object{ $_ }|Select-Object -Unique -First 4) -join ', ')." }; if($n){ $t+="J'ai installé $n pilote$(if($n -gt 1){'s'}) officiel$(if($n -gt 1){'s'})." }
-    if($r.Count){ return Rep $false "$($t -join ' ') Il reste en erreur : $(@($r|ForEach-Object{ if($_.FriendlyName){$_.FriendlyName}else{'un appareil inconnu'} }|Select-Object -Unique -First 3) -join ', '). Redémarrez l'ordinateur, puis relancez cette réparation." }
+    if($r.Count){ return Rep $false "$(if($t.Count){"$($t -join ' ') "})Il reste en erreur : $(@($r|ForEach-Object{ if($_.FriendlyName){$_.FriendlyName}else{'un appareil inconnu'} }|Select-Object -Unique -First 3) -join ', '). Redémarrez l'ordinateur, puis relancez cette réparation." }
     Rep $true $(if($t.Count){"$($t -join ' ') Redémarrez quand vous pouvez."}else{'Windows ne signale aucun appareil en erreur, et les pilotes sont à jour.'})
 }
 # ── mémoire vive : le test de Windows, au prochain démarrage ──

@@ -1,5 +1,6 @@
 ﻿# ===== Une réparation complète par sujet : chacune essaie tout ce qui est sans danger, dans l'ordre, puis vérifie.
-function Essaye([scriptblock]$b){ try{ & $b }catch{} }
+# Le nom du paramètre est à part : un bloc voit les variables d'ici, un simple $b cacherait celle de l'appelant.
+function Essaye([scriptblock]$__bloc){ try{ & $__bloc }catch{} }
 function Services-Ranimer($l){ $n=@(); foreach($x in $l.Keys){ Essaye { $s=Get-CimInstance Win32_Service -Filter "Name='$x'"; if($s){ if($s.StartMode -eq 'Disabled'){ Set-Service $x -StartupType $l[$x] }; if((Get-Service $x).Status -ne 'Running'){ Start-Service $x -EA Stop } } } }; }
 function Domaine { [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain }
 
