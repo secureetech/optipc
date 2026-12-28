@@ -103,9 +103,9 @@ $l=Agent @('act|tboauth','act|pj','act|outlscan','rep|w_fant','rep|m_fant','rep|
 if($partie -eq 'fichiers'){
 Write-Host '== fichiers'
 $d="$PWD\resultat\Mes fichiers été"; New-Item -ItemType Directory -Force $d|Out-Null; python app/agent/essais/fichiers.py "$d"; & tar.exe --version|ForEach-Object{ Write-Host $_ }
-function Fich($n){ $f=("$d\$n" -replace '\\','\\'); "$(Agent @("act|fichier|{""f"":""$f""}"))" }
+function Fich($n){ $q='act|fichier|{"f":"'+("$d\$n" -replace '\\','\\')+'"}'; $z=Agent @($q); "$z" }
 foreach($t in @('bon.pdf','bon'),@('coupe.pdf','incomplet'),@('sale.pdf','abime'),@('page.pdf','page'),@('faux.pdf','danger'),@('photo.pdf','nom'),@('vide.pdf','vide'),@('protege.pdf','protege'),@('bon.zip','bon'),@('abime.zip','abime'),@('coupe.zip','abime'),@('mdp.zip','motdepasse'),@('doc.docx','bon'),@('coupe.docx','abime')){ Verif "$($t[0]) : $($t[1])" ((Fich $t[0]) -match "`"etat`":`"$($t[1])`"") }
-function Rep-Fich($n){ $f=("$d\$n" -replace '\\','\\'); "$(Agent @("act|fichierok|{""f"":""$f""}"))" }
+function Rep-Fich($n){ $q='act|fichierok|{"f":"'+("$d\$n" -replace '\\','\\')+'"}'; $z=Agent @($q); "$z" }
 $x=Rep-Fich 'bon.zip'; Verif 'zip sorti' (@(Get-ChildItem "$d\bon" -File -EA SilentlyContinue).Count -eq 5); $x=Rep-Fich 'coupe.zip'; Verif 'zip coupé : une partie sauvée' (@(Get-ChildItem "$d\coupe" -File -EA SilentlyContinue).Count -ge 1)
 $x=Rep-Fich 'sale.pdf'; Verif 'pdf nettoyé' ((Test-Path "$d\sale (réparé).pdf") -and (Get-Content "$d\sale (réparé).pdf" -TotalCount 1) -like '%PDF*'); $x=Rep-Fich 'photo.pdf'; Verif 'bon nom' (Test-Path "$d\photo.jpg")
 if(Test-Path "$d\bon.7z"){ $x=Rep-Fich 'bon.7z'; Verif '7z sorti' (@(Get-ChildItem "$d\bon (2)" -File -EA SilentlyContinue).Count -ge 1) }
