@@ -63,7 +63,7 @@ Remove-Item "$env:LOCALAPPDATA\AgentVirtuel\offerte.txt"; $l=Agent @('licence|of
 }
 if($partie -eq 'impfond'){
 Write-Host '== fausse imprimante allumée sur le réseau (ports 9100, 631 et SNMP)'
-$z=(Get-NetIPConfiguration|Where-Object{ $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' }|Select-Object -First 1); $ip=[string]@($z.IPv4Address)[0].IPAddress; Write-Host "adresse : $ip"
+$ip=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()|Where-Object{ [string]$_.OperationalStatus -eq 'Up' }|ForEach-Object{ $p=$_.GetIPProperties(); if(@($p.GatewayAddresses|Where-Object{ [string]$_.Address.AddressFamily -eq 'InterNetwork' }).Count){ $p.UnicastAddresses|Where-Object{ [string]$_.Address.AddressFamily -eq 'InterNetwork' }|ForEach-Object{ [string]$_.Address } } })[0]; Write-Host "adresse : $ip"
 $fi="$PWD\resultat\papier.txt"; function Papier($v){ [IO.File]::WriteAllText($fi,$v) }; Papier 'ok'
 $py=Start-Process python "app/agent/essais/imprimante.py `"$fi`" `"$PWD\resultat\recu.bin`"" -PassThru -RedirectStandardOutput resultat\py.txt -RedirectStandardError resultat\pyerr.txt; Start-Sleep 4; Get-Content resultat\pyerr.txt -EA SilentlyContinue|Select-Object -First 5|ForEach-Object{ Write-Host $_ }
 foreach($p in @(Get-Printer|Where-Object{ $_.Name -like 'HP DeskJet*' })){ Remove-Printer -Name $p.Name }
@@ -98,7 +98,7 @@ Remove-Item $b -Recurse -Force; $t="$env:APPDATA\Thunderbird"; $d="$t\Profiles\a
 [IO.File]::WriteAllText("$d\prefs.js",(@('user_pref("mail.identity.id1.useremail", "jean@hotmail.fr");','user_pref("mail.server.server1.hostname", "outlook.office365.com");','user_pref("mail.server.server1.port", 993);','user_pref("mail.server.server1.socketType", 3);','user_pref("mail.server.server1.type", "imap");','user_pref("mail.server.server1.userName", "jean@hotmail.fr");','user_pref("mail.server.server1.authMethod", 3);','user_pref("mail.smtpserver.smtp1.hostname", "smtp-mail.outlook.com");','user_pref("mail.smtpserver.smtp1.port", 587);','user_pref("mail.smtpserver.smtp1.try_ssl", 2);','user_pref("mail.smtpserver.smtp1.username", "jean@hotmail.fr");') -join "`n")); 'x'|Set-Content "$d\ImapMail\x\INBOX.msf"; 'mails'|Set-Content "$d\ImapMail\x\INBOX"; 'x'|Set-Content "$d\global-messages-db.sqlite"
 $l=Agent @('lire|mail'); Verif 'ancienne connexion vue' ("$l" -match '"ko":\[[^\]]*t_mod'); $l=Agent @('act|mailfond|{"app":"tb"}'); $p=Get-Content "$d\prefs.js" -Raw; Verif 'connexion moderne' (([regex]::Matches($p,'authMethod", 10\)')).Count -eq 2); Verif 'index à neuf, mails gardés' (-not (Test-Path "$d\ImapMail\x\INBOX.msf") -and (Test-Path "$d\ImapMail\x\INBOX") -and -not (Test-Path "$d\global-messages-db.sqlite"))
 Write-Host '== Word fantôme et erreurs prévues'
-$l=Agent @('act|tboauth','act|pj','act|outlscan','rep|w_fant','rep|m_fant','rep|m_ost','ADMIN','act|officefond'); Verif 'aucune erreur interne' (-not @($l|Where-Object{ $_ -match '"detail":"[^"]' }).Count); $l|Where-Object{ $_ -match '"detail":"[^"]' }|ForEach-Object{ Write-Host "  $_" }
+$l=Agent @('act|tboauth','act|pj','act|outlscan','rep|w_fant','rep|m_fant','rep|m_ost','act|officefond'); $l+=Agent @('ADMIN','act|officefond','rep|m_compl'); Verif 'aucune erreur interne' (-not @($l|Where-Object{ $_ -match '"detail":"[^"]' }).Count); $l|Where-Object{ $_ -match '"detail":"[^"]' }|ForEach-Object{ Write-Host "  $_" }
 }
 if($partie -eq 'fichiers'){
 Write-Host '== fichiers'

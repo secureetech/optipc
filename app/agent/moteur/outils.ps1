@@ -117,7 +117,11 @@ function Imp-Modele([string]$ip){
         if($o -gt 0){ ($t.Substring($o+$oid.Length+2) -replace '[^\x20-\x7E]','').Trim() } else { '' }
     }catch{ '' }finally{ $u.Close() }
 }
-function Reseau-Ici { $c = Get-NetIPConfiguration -EA SilentlyContinue | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1; if($c){ @{ip=[string]@($c.IPv4Address)[0].IPAddress;box=[string]@($c.IPv4DefaultGateway)[0].NextHop;carte=$c.InterfaceAlias} } }
+# Sans Get-NetIPConfiguration : il échoue quand il y a plusieurs cartes réseau (Hyper-V, VPN…). La carte qui a une box, le Wi-Fi ou le câble d'abord.
+function Reseau-Ici {
+    $l=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()|Where-Object{ [string]$_.OperationalStatus -eq 'Up' -and [string]$_.NetworkInterfaceType -notin 'Loopback','Tunnel','Ppp' }|ForEach-Object{ $p=$_.GetIPProperties(); $g=@($p.GatewayAddresses|Where-Object{ [string]$_.Address.AddressFamily -eq 'InterNetwork' -and [string]$_.Address -ne '0.0.0.0' })[0]; $a=@($p.UnicastAddresses|Where-Object{ [string]$_.Address.AddressFamily -eq 'InterNetwork' })[0]; if($g -and $a){ @{ip=[string]$a.Address;box=[string]$g.Address;carte=$_.Name;v=[int]("$($_.Description)" -match 'virtual|hyper-v|vmware|TAP|WireGuard|VPN')} } }|Sort-Object { $_.v })
+    if($l.Count){ $l[0] }
+}
 # Cherche les imprimantes allumées sur le réseau de la maison
 function Imp-Chercher {
     $r = Reseau-Ici; if(-not $r -or -not $r.ip){ return ,@() }
