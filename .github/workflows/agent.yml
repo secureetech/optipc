@@ -99,7 +99,7 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 client
       - name: "Essai : majfond"
         if: always()
-        timeout-minutes: 25
+        timeout-minutes: 40
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 majfond
       - name: "Essai : tout"

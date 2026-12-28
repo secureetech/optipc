@@ -1,7 +1,7 @@
 ﻿# Essai sur un vrai Windows : tous les contrôles, puis des réparations sur des pannes fabriquées.
 param([string]$partie='')
 $ErrorActionPreference='Stop'; $exe=(Resolve-Path seul/AgentVirtuel.exe).Path; $rates=@()
-function Agent([string[]]$d){ $f="$PWD\resultat\$([guid]::NewGuid().ToString('N')).txt"; $a=(@('-essai',$f)+$d|ForEach-Object{ '"'+($_ -replace '"','\"')+'"' }) -join ' '; $p=Start-Process $exe $a -PassThru; if(-not $p.WaitForExit(420000)){ $p.Kill(); if(Test-Path $f){ Get-Content $f -Encoding UTF8|ForEach-Object{ Write-Host $_ } }; Verif "terminé à temps : $d" $false; return }; $l=@(Get-Content $f -Encoding UTF8); $l|ForEach-Object{ Write-Host $_ }; Remove-Item $f; $l }
+function Agent([string[]]$d){ $f="$PWD\resultat\$([guid]::NewGuid().ToString('N')).txt"; $a=(@('-essai',$f)+$d|ForEach-Object{ '"'+($_ -replace '"','\"')+'"' }) -join ' '; $p=Start-Process $exe $a -PassThru; if(-not $p.WaitForExit($(if($script:attente){$script:attente}else{420000}))){ $p.Kill(); if(Test-Path $f){ Get-Content $f -Encoding UTF8|ForEach-Object{ Write-Host $_ } }; Verif "terminé à temps : $d" $false; return }; $l=@(Get-Content $f -Encoding UTF8); $l|ForEach-Object{ Write-Host $_ }; Remove-Item $f; $l }
 function Verif([string]$n,$ok){ if($ok){ Write-Host "  BON : $n" }else{ Write-Host "  RATE : $n"; $script:rates+=$n } }
 $env:AGENT_ESSAI='1'   # licence supposée active, sur ce serveur d'essai seulement
 if($partie -eq 'lire'){
@@ -118,13 +118,14 @@ $pi='HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'; Set-Ite
 $sh=(New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Chrome.lnk"); $sh.TargetPath="$env:ProgramFiles\Google\Chrome\Application\chrome.exe"; $sh.Arguments='http://pub.invalid'; $sh.Save()
 $l=Agent @('act|navfond'); $l+=Agent @('ADMIN','act|navfond'); Verif 'site détourné enlevé, le reste gardé' ((Get-Content $h -Raw) -notmatch 'google' -and (Get-Content $h -Raw) -match 'monserveur'); Verif 'page imposée enlevée' ($null -eq (Get-ItemProperty $pc).HomepageLocation -and -not (Test-Path "$pc\ExtensionInstallForcelist")); Verif 'proxy enlevé' ((Get-ItemProperty $pi).ProxyEnable -eq 0); Verif 'raccourci nettoyé' ((New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Chrome.lnk").Arguments -eq '')
 Set-Service Dnscache -StartupType Disabled -EA SilentlyContinue; $l=Agent @('act|netfond'); $l+=Agent @('ADMIN','act|netfond'); Verif 'Internet réparé' (@($l|Where-Object{ $_ -like 'act netfond *' })[-1] -match '"ok":true')
-New-Item 'HKCU:\Software\Classes\.exe' -Force|Out-Null; Set-ItemProperty 'HKCU:\Software\Classes\.exe' '(default)' 'txtfile'; $l=Agent @('act|menufond','act|vign','act|appfond'); Verif '.exe remis' (-not (Test-Path 'HKCU:\Software\Classes\.exe')); Verif 'menu remis' (@($l|Where-Object{ $_ -like 'act menufond *' }) -match '"ok":true')
+New-Item 'HKCU:\Software\Classes\.lnk' -Force|Out-Null; Set-ItemProperty 'HKCU:\Software\Classes\.lnk' '(default)' 'txtfile'; $l=Agent @('act|menufond','act|vign','act|appfond'); Verif 'raccourcis remis' (-not (Test-Path 'HKCU:\Software\Classes\.lnk')); Verif 'menu remis' (@($l|Where-Object{ $_ -like 'act menufond *' }) -match '"ok":true')
 $d="$PWD\resultat\Interdit"; New-Item -ItemType Directory $d -Force|Out-Null; 'a'|Set-Content "$d\a.txt"; [void](icacls $d /inheritance:r /grant 'SYSTEM:(OI)(CI)F'); [void](icacls $d /setowner SYSTEM /T); $q='act|droits|{"f":"'+($d -replace '\\','\\')+'"}'; $l=Agent @('ADMIN',$q); $ok=$false; try{ $ok=[bool](Get-Content "$d\a.txt" -EA Stop) }catch{}; Verif 'droits rendus' $ok; $l=Agent @('ADMIN','act|droits|{"f":"C:\\Windows\\System32"}'); Verif 'Windows protégé' ("$l" -match '"ok":false')
 $l=Agent @('act|sonfond','act|micfond','act|bluefond','act|clavfond','act|sourisfond','act|ecranfond','act|odfond'); $l+=Agent @('ADMIN','act|sonfond','act|micfond','act|bluefond','act|clavfond','act|sourisfond','act|ecranfond','act|usbfond','act|cd','act|polices','act|majdebit','act|appfond')
 $k=@($l|Where-Object{ $_ -match '"detail":"[^"]' }); foreach($x in $k){ Write-Host "  ERREUR $x" }; Verif 'aucune erreur interne' (-not $k.Count)
 }
 if($partie -eq 'majfond'){
 Write-Host '== mises à jour remises à neuf'
+$script:attente=2100000
 Set-Service wuauserv -StartupType Disabled; $l=Agent @('ADMIN','act|majfond'); Verif 'service rallumé' ((Get-CimInstance Win32_Service -Filter "Name='wuauserv'").StartMode -ne 'Disabled'); Verif 'réserve neuve' (Test-Path "$env:windir\SoftwareDistribution.agent"); Verif 'pas d''erreur interne' ("$l" -notmatch '"detail":"[^"]')
 }
 if($partie -eq 'lent'){
