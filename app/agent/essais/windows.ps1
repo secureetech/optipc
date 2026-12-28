@@ -111,6 +111,22 @@ $x=Rep-Fich 'sale.pdf'; Verif 'pdf nettoyé' ((Test-Path "$d\sale (réparé).pdf
 if(Test-Path "$d\bon.7z"){ $x=Rep-Fich 'bon.7z'; Verif '7z sorti' (@(Get-ChildItem "$d\bon (2)" -File -EA SilentlyContinue).Count -ge 1) }
 $x=Rep-Fich 'mdp.zip'; Verif 'zip avec mot de passe : 7-Zip' ($x -match '7-Zip est ouvert'); Get-Process 7zFM,msedge,explorer -EA SilentlyContinue|Where-Object{ $_.ProcessName -ne 'explorer' }|Stop-Process -Force -EA SilentlyContinue
 }
+if($partie -eq 'plus'){
+Write-Host '== suite des réparations'
+$l=Agent @('act|battetat','act|gros','act|proglist'); Verif 'liste des logiciels' ("$l" -match '"id":"HKLM'); Verif 'batterie absente dite' ("$l" -match 'ne voit pas de batterie')
+$d="$PWD\resultat\Forcer"; New-Item -ItemType Directory $d -Force|Out-Null; $n=@{}; foreach($x in 'libre','tenu','noyau'){ 'a'|Set-Content "$d\$x.txt" }
+$t=Start-Process powershell "-NoProfile -Command `"`$s=[IO.File]::Open('$d\tenu.txt','Open','Read','None'); Start-Sleep 300`"" -PassThru -WindowStyle Hidden; Start-Sleep 4
+foreach($x in 'libre','tenu'){ $q='act|force|{"f":"'+("$d\$x.txt" -replace '\\','\\')+'"}'; $l=Agent @('ADMIN',$q); Verif "fichier $x supprimé" (-not (Test-Path "$d\$x.txt")) }; $l=Agent @('ADMIN','act|force|{"f":"C:\\Windows\\win.ini"}'); Verif 'fichier de Windows protégé' (Test-Path C:\Windows\win.ini)
+$s="$d\noyau.txt"; $h=[IO.File]::Open($s,'Open','Read','None'); $q='act|force|{"f":"'+($s -replace '\\','\\')+'"}'; Write-Host '== désinstaller'
+$h.Close(); $b='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'; New-Item "$b\Mort" -Force|Out-Null; Set-ItemProperty "$b\Mort" DisplayName 'Logiciel mort'; Set-ItemProperty "$b\Mort" UninstallString '"C:\Rien\unins.exe"'
+[IO.File]::WriteAllText("$d\u.cmd","reg delete HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Vivant /f"); New-Item "$b\Vivant" -Force|Out-Null; Set-ItemProperty "$b\Vivant" DisplayName 'Logiciel vivant'; Set-ItemProperty "$b\Vivant" UninstallString "`"$env:windir\System32\cmd.exe`" /c `"$d\u.cmd`""
+foreach($x in 'Mort','Vivant'){ $q='act|desin|{"id":"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\'+$x+'"}'; $l=Agent @('ADMIN',$q); Verif "$x désinstallé" (-not (Test-Path "$b\$x")) }
+$l=Agent @('ADMIN','act|desin|{"id":"HKLM:\\SYSTEM\\Setup"}'); Verif 'autre clé refusée' (Test-Path HKLM:\SYSTEM\Setup)
+Write-Host '== appareils et mémoire'; $k='HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4D36E965-E325-11CE-BFC1-08002BE10318}'; if(-not (Test-Path $k)){ New-Item $k -Force|Out-Null }; Set-ItemProperty $k UpperFilters ([string[]]@('filtrefantome')) -Type MultiString
+$script:attente=1500000; $l=Agent @('ADMIN','act|materiel','act|ram','act|usbfond'); Verif 'filtre fantôme enlevé' ($null -eq (Get-ItemProperty $k).UpperFilters); $m=(bcdedit /enum '{bootmgr}') -join ' '; Write-Host "  $m"; Verif 'test mémoire prêt' ($m -match 'memdiag'); bcdedit /deletevalue '{bootmgr}' bootsequence|Out-Null
+$e=@($l|Where-Object{ $_ -match '"detail":"[^"]' }); Verif 'aucune erreur interne' (-not $e.Count)
+Write-Host '== logiciels connus de Microsoft'; $w=@(Get-Command winget.exe -EA SilentlyContinue)[0]; if($w){ foreach($i in 'Zoom.Zoom','Microsoft.Teams','VideoLAN.VLC','TheDocumentFoundation.LibreOffice','Mozilla.Firefox.fr','Google.Chrome','Mozilla.Thunderbird.fr','7zip.7zip','Google.EarthPro','Spotify.Spotify','Apple.iTunes','OpenWhisperSystems.Signal','Telegram.TelegramDesktop','Audacity.Audacity','GIMP.GIMP.3','dotPDN.PaintDotNet','Dropbox.Dropbox','Google.GoogleDrive','Malwarebytes.Malwarebytes','calibre.calibre','EclipseAdoptium.Temurin.21.JRE'){ $o=& $w.Source show --id $i --exact --source winget --accept-source-agreements 2>&1; Verif "source de $i" ($LASTEXITCODE -eq 0) }; $l=Agent @('ADMIN','act|winst|{"id":"audacity"}'); Verif 'installation réelle' ("$l" -match '"ok":true') } else { Write-Host 'winget absent ici' }
+}
 if($partie -eq 'fonds'){
 Write-Host '== une réparation complète par sujet, sur des pannes fabriquées'
 $h="$env:windir\System32\drivers\etc\hosts"; Add-Content $h "`r`n10.9.9.9 www.google.com`r`n10.1.1.1 monserveur"; $pc='HKLM:\SOFTWARE\Policies\Google\Chrome'; New-Item "$pc\ExtensionInstallForcelist" -Force|Out-Null; Set-ItemProperty $pc HomepageLocation 'http://pub.invalid'; Set-ItemProperty "$pc\ExtensionInstallForcelist" '1' 'aaaa'
@@ -157,7 +173,7 @@ $f=Get-Content app/agent/ui/fait.json -Raw -Encoding UTF8|ConvertFrom-Json
 $l=Agent @($f.reg|ForEach-Object{ "reg|$_" })
 $l+=Agent @($f.ord|Where-Object{ $_ -notmatch 'teind|edémar|eille|errouill' }|ForEach-Object{ "ord|$_" })
 $l+=Agent @($f.rep|Where-Object{ $_ -notin 'jours' }|ForEach-Object{ "rep|$_" })
-$l+=Agent @($f.act|Where-Object{ $_ -notin 'redem','retour' }|ForEach-Object{ "act|$_" })
+$l+=Agent @($f.act|Where-Object{ $_ -notin 'redem','retour','force','desin','winst' }|ForEach-Object{ "act|$_" })
 $k=@($l|Where-Object{ $_ -match '"detail"' }); Write-Host "ERREURS INTERNES : $($k.Count) sur $(@($l).Count)"; $k|ForEach-Object{ Write-Host "  ERREUR $_" }
 }
 if($partie -eq 'tout'){
@@ -165,7 +181,7 @@ Write-Host '== tous les réglages, ordres et réparations'
 $f=Get-Content app/agent/ui/fait.json -Raw -Encoding UTF8|ConvertFrom-Json
 $l=Agent (@('ADMIN')+@($f.reg|ForEach-Object{ "reg|$_" })+@($f.ord|Where-Object{ $_ -notmatch 'teind|edémar|eille|errouill' }|ForEach-Object{ "ord|$_" }))
 $l+=Agent (@('ADMIN')+@($f.rep|Where-Object{ $_ -notin 'jours','n_wifi','n_carte','w_fich','w_compl','j_fic','sante' }|ForEach-Object{ "rep|$_" }))
-$l+=Agent (@('ADMIN')+@($f.act|Where-Object{ $_ -notin 'redem','sys','maj','office','officeplus','propre','entretien','chk','net','compo','arret','analyse','pil','majfond','winfond','appfond','logi','vlc','java','libre','outlscan','ost','officefond','impfond','impajout','ecranfond','odfond','retour' }|ForEach-Object{ "act|$_" }))
+$l+=Agent (@('ADMIN')+@($f.act|Where-Object{ $_ -notin 'redem','sys','maj','office','officeplus','propre','entretien','chk','net','compo','arret','analyse','pil','majfond','winfond','appfond','logi','vlc','java','libre','outlscan','ost','officefond','impfond','impajout','ecranfond','odfond','retour','materiel','ram','majlog','winst','force','desin' }|ForEach-Object{ "act|$_" }))
 $k=@($l|Where-Object{ $_ -match '"detail"' }); Write-Host "ERREURS INTERNES : $($k.Count) sur $(@($l).Count)"; $k|ForEach-Object{ Write-Host "  ERREUR $_" }
 }
 $j="$env:LOCALAPPDATA\AgentVirtuel\journal.txt"; if(Test-Path $j){ Write-Host '== journal'; Get-Content $j -Encoding UTF8|Select-Object -First 120|ForEach-Object{ Write-Host $_ } ; Copy-Item $j resultat\ }

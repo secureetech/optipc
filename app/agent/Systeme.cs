@@ -159,6 +159,21 @@ namespace AgentVirtuel
         public static void Pointeurs() { SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); }
         public static void Fond(string image) { SystemParametersInfo(0x14, 0, image, 3); }
         public static void EcranDeVeille(bool actif) { SystemParametersInfo(0x11, actif ? 1 : 0, IntPtr.Zero, 3); }
+        // Quels programmes tiennent ce fichier ouvert (Restart Manager de Windows).
+        [StructLayout(LayoutKind.Sequential)] struct RmId { public int pid; public System.Runtime.InteropServices.ComTypes.FILETIME debut; }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct RmInfo { public RmId p; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string nom; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string service; public int type; public uint etat; public uint session; [MarshalAs(UnmanagedType.Bool)] public bool relance; }
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint h, int f, System.Text.StringBuilder cle);
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint h, uint n, string[] f, uint na, IntPtr a, uint ns, string[] s);
+        [DllImport("rstrtmgr.dll")] static extern int RmGetList(uint h, out uint besoin, ref uint n, [In, Out] RmInfo[] l, ref uint raison);
+        [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint h);
+        public static int[] QuiUtilise(string f)
+        {
+            uint h; var r = new List<int>(); if (RmStartSession(out h, 0, new System.Text.StringBuilder(64)) != 0) return r.ToArray();
+            try { if (RmRegisterResources(h, 1, new[] { f }, 0, IntPtr.Zero, 0, null) == 0) { uint b, n = 32, x = 0; var l = new RmInfo[32]; if (RmGetList(h, out b, ref n, l, ref x) == 0) for (int i = 0; i < n; i++) r.Add(l[i].p.pid); } } finally { RmEndSession(h); }
+            return r.ToArray();
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string a, string b, int f);
+        public static bool SupprimerAuDemarrage(string f) { return MoveFileEx(f, null, 4); }
         public static void Prevenir(string quoi) { IntPtr r; SendMessageTimeout(new IntPtr(0xffff), 0x1A, IntPtr.Zero, quoi, 2, 3000, out r); }
         public static void ViderDns() { DnsFlushResolverCache(); }
 

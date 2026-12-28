@@ -82,6 +82,11 @@ jobs:
         timeout-minutes: 20
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 fichiers
+      - name: "Essai : plus"
+        if: always()
+        timeout-minutes: 45
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 plus
       - name: "Essai : fonds"
         if: always()
         timeout-minutes: 25

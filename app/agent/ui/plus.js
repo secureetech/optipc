@@ -5,7 +5,7 @@ const lienArt=t=>{const a=article(t);return a?`<button class="art" data-art="${a
 // ----- licence
 let LIC={pro:true},PRIX='49,90 €',attLic=null; // au départ on n'affiche rien de payant : c'est le logiciel qui décide
 const lireLic=()=>appel('licence').then(r=>{LIC=r;return r});lireLic();appel('licence','prix').then(r=>{if(r.prix)PRIX=r.prix});
-const LIBRES=['w_recup','p_ext','analyse','def','redem','disque','remets','fichier','fichierui','retour'];
+const LIBRES=['w_recup','p_ext','analyse','def','redem','disque','remets','fichier','fichierui','retour','battetat','gros','proglist'];
 let offert=0; // 1 : le client utilise sa réparation offerte
 const offreFin=ok=>{if(!offert)return;offert=0;if(!ok)return;LIC.offre=false;appel('licence','finie');add(`<p class="aide">C'était votre réparation offerte. Le diagnostic et les conseils restent gratuits. Pour les prochaines réparations, la clé coûte ${esc(PRIX)} pour un an.</p>`,'rep')};
 const bloque=(d,s)=>{if(LIC.pro)return false;if(d.v==='lot')return true;if(offert)return false;if(d.v==='rep'||d.v==='go')return !!(s&&s.r)&&!LIBRES.includes((AUTREREP[s.id]||['',s.id])[1]);if(d.v==='act'&&enAct){const a=enAct.a;return !(a.url||OUVRE[a.k]||LIBRES.includes(a.fait||a.k))}return false};
