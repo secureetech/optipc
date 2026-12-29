@@ -99,14 +99,14 @@ function Imp-Fond($nom){
     $e=Imp-Repond $i
     if($e -ne 1 -and (Imp-Reseau $i)){ $m=Imp-Retrouver $i; if($m){ $n=Imp-Adresser $i $m; if($n){ [void]$f.Add('J''ai corrigé son adresse sur le Wi-Fi.'); $i=Imp-Choisie $n; $e=1 } } elseif($e -eq 0){ $z=Reseau-Ici; $h=Imp-Adresse $i
             return Rep $false $(if($z -and $h -and $h -match '^\d' -and $h.Substring(0,$h.LastIndexOf('.')) -ne $z.ip.Substring(0,$z.ip.LastIndexOf('.'))){"Windows est prêt, mais votre $($i.n) n'est pas sur le même Wi-Fi que l'ordinateur. Reliez-la à votre box depuis son écran, puis réessayez."}else{"Windows est prêt, mais votre $($i.n) ne répond pas sur la box. Éteignez-la, attendez dix secondes, rallumez-la, attendez deux minutes, puis réessayez."}) } }
-    if($e -eq 0 -and $i.port -match '^USB'){ return Rep $false "Windows ne voit pas votre $($i.n) sur le câble. Vérifiez qu'elle est allumée, rebranchez le câble sur une autre prise de l'ordinateur, puis réessayez." }
+    if($i.port -match '^(USB|DOT4)' -and ($e -eq 0 -or (Imp-Moitie $i))){ if(Imp-Redecouvrir $i){ [void]$f.Add('J''ai fait redécouvrir l''imprimante à Windows.'); if(Imp-UsbCorriger $i){ $i=Imp-Choisie $i.n } } else { $r=Rep $false "$(Imp-CableDit $i) Vérifions ensemble si c'est le câble."; $r.piece='imp'; return $r } }
     $a=Imp-Adresse $i; if($a){ Imp-SansSnmp $i.port }
     $b=Imp-Blocage (Imp-Etat $i); if($b){ $r=Rep $false "$($b.t). $($b.d)"; $r.guide=$b.q; return $r }
     try{ if([string](Get-PrintConfiguration -PrinterName $i.n -EA Stop).PaperSize -eq 'Letter'){ Set-PrintConfiguration -PrinterName $i.n -PaperSize A4; [void]$f.Add('J''ai réglé le papier sur A4.') } }catch{}
     $t=Page-Verifier $i.n
     if(-not $t.ok){ $r=Pilote-Neuf @{g='imp';imp=$i.n;sanstest=1}; if($r.ok){ [void]$f.Add('J''ai remis son pilote à neuf.') }; $j=Imp-Choisie $i.n; if($j){ $i=$j; $t=Page-Verifier $i.n } }
     if(-not $t.ok -and $a -and "$($i.pil)" -notmatch $global:SANSPILOTE){ $n=$null; try{ $n=Imp-Ajouter-Reseau @{ip=$a;m=$i.n} $true }catch{}; if($n){ $t2=Page-Verifier $n; if($t2.ok){ [void]$f.Add("J'ai ajouté une deuxième voie, avec le pilote de Windows : $n."); $t=$t2; $i=@{n=$n} } else { Remove-Printer -Name $n -EA SilentlyContinue } } }
-    $r=Rep $t.ok "$($f -join ' ') $($t.dit)"; $r.nom=$i.n; $r
+    $r=Rep $t.ok "$($f -join ' ') $($t.dit)$(if(-not $t.ok){' Windows est remis à neuf : il reste à vérifier ' + $(if($i.port -match '^USB'){'le câble et l''imprimante.'}else{'l''imprimante elle-même.'})})"; if(-not $t.ok){ $r.piece='imp' }; $r.nom=$i.n; $r
 }
 
 # ── contrôles ajoutés au diagnostic ──

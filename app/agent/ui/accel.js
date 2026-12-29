@@ -12,7 +12,8 @@ const controleDisque=async q=>{vjeton++;neuf();pas=null;D.tous();derniere=dernie
 const clicAccel=(d,b)=>{const x=b.textContent;
  if(d.acc==='lancer'){retenirEtat();lancerOutil('accel',x)}
  else if(d.acc==='disque'){retenirEtat();controleDisque(x)}
- else if(d.acc==='fond'){retenirEtat();lancerOutil(d.q,x)}
+ else if(d.acc==='piece'){retenirEtat();lancerPiece(d.g,x,d.n)}
+ else if(d.acc==='fond'){retenirEtat();if(d.np)ranger('st-piece',{g:d.gp,n:d.np,t:Date.now()});lancerOutil(d.q,x)}
  else if(d.acc==='fichier'){retenirEtat();demandeFichier(x)}
  else if(d.acc==='choisir')choisirFichier(b);
  else if(d.acc==='listeprog')choisirProg();
@@ -29,7 +30,8 @@ const FOND={imp:()=>PC.impr?fondA('impfond',"Je débloque, je retrouve l'imprima
 // si la première remise en état n'a pas suffi
 const FOND2={win:'winfond',maj:'winfond',log:'winfond',son:'winfond',nav:'analyse',pub:'analyse',net:'winfond',mail:'outlscan',word:'officeplus',ecran:'winfond',usb:'winfond',lent:'entretien',imp:'winfond',clav:'winfond',mic:'winfond'};
 const carteFond=f=>`<div class="souci"><h3>${esc(f[1])}</h3><p>${esc(f[2])}</p><div class="l"><button class="oui" data-acc="fond" data-q="${f[0]}">${esc(f[1])}</button></div></div>`;
-const carteG=(g,deux)=>{if(g==='lent'&&!essayes.has('accel'))return /changer/.test((PC.txt.sante||{}).t||'')?'':carteAccel();const f=FOND[g]&&FOND[g]();if(f&&!essayes.has(f[0]))return carteFond(f);const z=deux&&FOND2[g]&&!(g==='mail'&&PC.mailapp!=='oc')&&!essayes.has(FOND2[g])&&fondA(FOND2[g])();return z?carteFond(z):''};
+const carteG=(g,deux)=>{if(g==='lent'&&!essayes.has('accel'))return /changer/.test((PC.txt.sante||{}).t||'')?'':carteAccel();const f=FOND[g]&&FOND[g]();if(f&&!essayes.has(f[0]))return carteFond(f);const pc=deux&&f&&PIECE[g]?cartePiece(g):'',z=deux&&FOND2[g]&&!(g==='mail'&&PC.mailapp!=='oc')&&!essayes.has(FOND2[g])&&fondA(FOND2[g])();return pc+(z?carteFond(z):'')};
+const titreG=g=>{const f=FOND[g]&&FOND[g]();return f&&essayes.has(f[0])&&PIECE[g]?'Cherchons plus loin':"J'ai une réparation plus complète"};
 const FLOU={imp:[/marche|fonctionne|imprime|bloque|hors ligne|probleme|soucis?|panne|repond|\bsort\b|detecte|reconn/,/trait|couleur|tache|pale|bourr|papier|encre|cartouche|scan|recto|photo|blanche|(mettre|mets|connect\w*) .*wi ?fi|telephone|numeris|mise en page|petit|grand|format/],mail:[/recoi|recev|arriv|envoy|part|marche|fonctionne|ouvre|plante|bloque|probleme|soucis?|panne|charge/,/mot de passe|pirat|arnaque|spam|indesirable|supprim|signature|piece|contact|photo|retrouve|ancien|telephone/],word:[/ouvre|plante|marche|fonctionne|bloque|ferme|repond|probleme|soucis?|lent/,/licence|activ|abonn|document|fichier|mise en page|imprim|tableau|police|formule/]};
 const FLOUT=[/marche|protegee? en|fonctionne|plus (de|d|du|rien)\b|bloque|probleme|soucis?|panne|plante|repond|coupe|detecte|reconn|bug|noir|fige|refuse|impossible|erreur|disparu|rame|casse|bizarre|ouvre pas|entend/,/comment|mot de passe|\bchanger\b|\bregler\b|acheter|choisir|\binstaller\b|prix|c est quoi|telephone|iphone|tablette|\btele\b|arnaque|pirat|supprimer|desinstall|faible|fort|\bcode\b|0x/];
 const flou=(g,q)=>{const p=plat(q||''),f=FLOU[g]||(FOND[g]?FLOUT:null);return !!f&&f[0].test(p)&&!f[1].test(p)};
