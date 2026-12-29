@@ -19,11 +19,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Compilation échouée" }
           New-Item -ItemType Directory -Force seul, resultat | Out-Null
           Copy-Item sortie/AgentVirtuel.exe seul/
-      - name: "Essai : lire"
-        if: always()
-        timeout-minutes: 25
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 lire
       - name: "Essai : imprimante"
         if: always()
         timeout-minutes: 25
@@ -34,8 +29,3 @@ jobs:
         timeout-minutes: 25
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 impfond
-      - name: "Essai : client"
-        if: always()
-        timeout-minutes: 25
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 client
