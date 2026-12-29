@@ -15,10 +15,13 @@ namespace AgentVirtuel
     internal sealed class Fenetre : Form
     {
         const string Hote = "agent.local";
-        readonly WebView2 _web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
+        readonly WebView2 _web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Fond() };
         readonly Lazy<Moteur> _moteur = new Lazy<Moteur>(() => new Moteur(false));
         readonly Aide _aide = new Aide();
         CoreWebView2Environment _env;
+
+        // Même couleur que la page, pour ne rien voir d'autre à l'ouverture : clair de 7 h à 19 h, noir ensuite.
+        static Color Fond() { int h = DateTime.Now.Hour; return h >= 7 && h < 19 ? Color.FromArgb(247, 217, 196) : Color.FromArgb(15, 17, 20); }
 
         public Fenetre()
         {
@@ -31,6 +34,7 @@ namespace AgentVirtuel
             int l = Math.Min((int)(600 * d), z.Width), h = Math.Min((int)(860 * d), z.Height - 20);
             MinimumSize = new Size(Math.Min((int)(380 * d), z.Width), Math.Min((int)(480 * d), z.Height));
             Bounds = new Rectangle(z.Left + (z.Width - l) / 2, z.Top + (z.Height - h) / 2, l, h);
+            BackColor = Fond();
             Controls.Add(_web);
             Load += async (s, e) => await Ouvrir();
             FormClosed += (s, e) => { _aide.Dispose(); if (_moteur.IsValueCreated) Task.Run(() => _moteur.Value.Dispose()).Wait(1500); };

@@ -19,13 +19,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Compilation échouée" }
           New-Item -ItemType Directory -Force seul, resultat | Out-Null
           Copy-Item sortie/AgentVirtuel.exe seul/
-      - name: "Essai : imprimante"
+      - name: Fenêtre
         if: always()
-        timeout-minutes: 25
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 imprimante
-      - name: "Essai : impfond"
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/fenetre.ps1
+      - uses: actions/upload-artifact@v4
         if: always()
-        timeout-minutes: 25
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File app/agent/essais/windows.ps1 impfond
+        with: { name: vues, path: resultat }

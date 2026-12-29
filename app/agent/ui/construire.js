@@ -5,6 +5,9 @@ const bout=(deb,fin,b)=>{const i=s.indexOf(deb),j=s.indexOf(fin,i);if(i<0||j<0||
 const police=p=>fs.readFileSync(D+'polices/figtree-latin-'+p+'-normal.woff2').toString('base64');
 r(/<link rel="stylesheet"[^>]*>/,'<style>'+[400,600,800].map(p=>`@font-face{font-family:Figtree;font-weight:${p};src:url(data:font/woff2;base64,${police(p)})}`).join('')+'</style>');
 r(/<meta name="claude:search"[^>]*>\n/,'');
+// le bon thème dès la première ligne : verre le jour, nuit dorée le soir. L'ancien thème de base est retiré.
+r('<html lang="fr"><head><meta charset="utf-8">',"<html lang=\"fr\" data-look=\"nuit\"><head><meta charset=\"utf-8\"><script>{const h=new Date().getHours();if(h>=7&&h<19)document.documentElement.dataset.look='verre'}</script>");
+r(/:root\{color-scheme:light dark;[^}]*\}\n:root\[data-theme=light\][^\n]*\n/,':root{--mei:#fff}\n');
 // une seule fenêtre : ni faux bureau, ni fausse barre
 r(/<button id="bur"[\s\S]*?<\/button>/,'');r(/<select id="pc"[^\n]*\n/,'');
 r('<form id="f">','<div id="retz"><button id="ret" type="button" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h9a5 5 0 0 1 0 8H9"/></svg>Revenir en arrière</button></div>\n<form id="f">');
