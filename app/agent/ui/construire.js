@@ -127,5 +127,6 @@ r("const actFiche=f=>{","const actFiche=f=>{const z=ficheAuto(f);if(z)return z;"
 s=s.replace(/PCS\.soucis\.hist=[^\n]*?choisirPC\('soucis'\);/,'');
 s=s.replace(/Dans la maquette, l'ordinateur est fictif[^\n]*/,'').replace(' (remplace le PC fictif de la maquette)','');if(/maquette/i.test(s))throw Error('reste maquette');
 r('</body></html>',"<script>chrome.webview.postMessage({n:0,quoi:'pret',id:'',p:'',adm:''})</script></body></html>");
+{const i=s.lastIndexOf('</style>',s.indexOf('<form id="f">'));s=s.slice(0,i)+fs.readFileSync(D+'compact.css','utf8')+s.slice(i)} // petite fenêtre
 for(const x of s.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(x[1]); // arrête tout si le code est cassé
 fs.writeFileSync(D+'index.html',s);console.log('fenêtre :',Math.round(s.length/1024),'Ko');

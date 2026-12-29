@@ -31,8 +31,8 @@ namespace AgentVirtuel
             StartPosition = FormStartPosition.Manual;
             var z = Screen.PrimaryScreen.WorkingArea;
             float d = DeviceDpi / 96f;
-            int l = Math.Min((int)(600 * d), z.Width), h = Math.Min((int)(860 * d), z.Height - 20);
-            MinimumSize = new Size(Math.Min((int)(380 * d), z.Width), Math.Min((int)(480 * d), z.Height));
+            int l = Math.Min((int)(430 * d), z.Width), h = Math.Min((int)(640 * d), z.Height - 20);
+            MinimumSize = new Size(Math.Min((int)(340 * d), z.Width), Math.Min((int)(420 * d), z.Height));
             Bounds = new Rectangle(z.Left + (z.Width - l) / 2, z.Top + (z.Height - h) / 2, l, h);
             BackColor = Fond();
             Controls.Add(_web);
