@@ -77,7 +77,9 @@ Source: "..\build\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\OptiPCDemarrage.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "OptiPC.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Moteur d'affichage de Windows (WebView2) : installe seulement s'il manque.
+#ifndef SansWebView2
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
+#endif
 
 [Registry]
 ; Demarrage avec Windows pour tous les utilisateurs : le lanceur demarre la tache planifiee « OptiPC ».
@@ -106,8 +108,12 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; silencieuses. OptiPC la recree au besoin a chaque lancement (Register-OptiStartup).
 
 [Run]
+#ifndef SansWebView2
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installation du moteur d'affichage de Windows…"; Flags: waituntilterminated; Check: NeedsWebView2
+#endif
+#ifndef SansTache
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$a=New-ScheduledTaskAction -Execute '{app}\{#AppExe}' -Argument '-AuDemarrage'; $t=New-ScheduledTaskTrigger -AtLogOn; $s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero); $p=New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Highest; Register-ScheduledTask -TaskName 'OptiPC' -Action $a -Trigger $t -Settings $s -Principal $p -Force"""; StatusMsg: "Lancement automatique au démarrage de Windows…"; Flags: runhidden waituntilterminated
+#endif
 Filename: "{app}\{#AppExe}"; Description: "Lancer {#AppName}"; Flags: nowait postinstall skipifsilent runascurrentuser
 ; Mise a jour silencieuse lancee par OptiPC : on le relance automatiquement
 Filename: "{app}\{#AppExe}"; Flags: nowait runascurrentuser; Check: WizardSilent

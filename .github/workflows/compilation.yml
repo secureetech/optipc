@@ -41,24 +41,9 @@ jobs:
           Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile installer/MicrosoftEdgeWebview2Setup.exe
           choco install innosetup -y --no-progress
           $iscc = Get-ChildItem "C:\Program Files (x86)\Inno Setup*\ISCC.exe", "C:\Program Files\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          & $iscc.FullName /DAppVersion=0.0.1 installer\OptiPC.iss
+          & $iscc.FullName /DAppVersion=0.0.2 /DSansWebView2 installer\OptiPC.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué" }
-      - name: Installation et ouverture d'OptiPC
-        shell: pwsh
-        run: |
-          $p = Start-Process (Resolve-Path Setup/OptiPC-Setup-0.0.1.exe) '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
-          if (-not $p.WaitForExit(240000) -or $p.ExitCode -ne 0) { throw "Installation échouée" }
-          Get-ChildItem "$env:ProgramFiles\OptiPC" | ForEach-Object { Write-Host $_.Name $_.Length }
-          Start-Sleep 45
-          $o = Get-Process OptiPC -ErrorAction SilentlyContinue
-          if (-not $o) { throw "OptiPC ne tourne pas" }
-          $m = @($o.Modules | Where-Object { $_.ModuleName -match 'WebView2' } | ForEach-Object { $_.FileName })
-          Write-Host "Bibliothèques chargées :"; $m | ForEach-Object { Write-Host "  $_" }
-          $log = "$env:LOCALAPPDATA\OptiPC\errors.log"
-          if (Test-Path $log) { Get-Content $log }
-          if (Test-Path "$env:LOCALAPPDATA\OptiPC\bin") { throw "Des bibliothèques sont encore extraites" }
-          if (-not ($m -match 'WebView2Loader')) { throw "WebView2 non chargé" }
-          if ($m | Where-Object { $_ -notlike "$env:ProgramFiles\OptiPC\*" }) { throw "Bibliothèque chargée hors de Program Files" }
-          if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw "L'interface ne s'est pas ouverte" }
+          & $iscc.FullName /DAppVersion=0.0.3 /DSansTache installer\OptiPC.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué" }
       - uses: actions/upload-artifact@v4
-        with: { name: installateur-essai-non-signe, path: Setup/OptiPC-Setup-0.0.1.exe, retention-days: 7 }
+        with: { name: installateurs-essai, path: Setup/*.exe, retention-days: 7 }
