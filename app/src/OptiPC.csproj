@@ -30,17 +30,13 @@
     <EmbeddedResource Include="engine\**\*.ps1" LogicalName="engine/%(Filename)%(Extension)" />
     <EmbeddedResource Include="assets\optipc.ico" LogicalName="assets/optipc.ico" />
   </ItemGroup>
-  <!-- Bibliotheques WebView2 incluses dans l'exe (un seul fichier a distribuer) -->
-  <Target Name="EmbedWebView2" BeforeTargets="PrepareForBuild">
+  <!-- Bibliotheques WebView2 livrees a cote de l'exe par l'installateur. Incluses dans l'exe et extraites
+       au lancement, elles faisaient passer OptiPC pour un logiciel espion chez Kaspersky (30/12/2026). -->
+  <Target Name="CopierWebView2" AfterTargets="Build">
     <PropertyGroup>
       <WV2Dir>$(NuGetPackageRoot)microsoft.web.webview2/1.0.2903.40/</WV2Dir>
     </PropertyGroup>
-    <ItemGroup>
-      <EmbeddedResource Include="$(WV2Dir)lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="deps/Microsoft.Web.WebView2.Core.dll" />
-      <EmbeddedResource Include="$(WV2Dir)lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="deps/Microsoft.Web.WebView2.WinForms.dll" />
-      <EmbeddedResource Include="$(WV2Dir)runtimes/win-x64/native/WebView2Loader.dll" LogicalName="deps/WebView2Loader.dll" />
-    </ItemGroup>
+    <Copy SourceFiles="$(WV2Dir)lib/net462/Microsoft.Web.WebView2.Core.dll;$(WV2Dir)lib/net462/Microsoft.Web.WebView2.WinForms.dll;$(WV2Dir)runtimes/win-x64/native/WebView2Loader.dll"
+          DestinationFolder="$(MSBuildProjectDirectory)/../../build" />
   </Target>
-  <ItemGroup>
-  </ItemGroup>
 </Project>

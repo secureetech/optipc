@@ -69,6 +69,10 @@ Name: "{commonappdata}\SecureeTech\Messages"; Permissions: users-modify
 [Files]
 Source: "..\build\OptiPC.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\OptiPC.exe.config"; DestDir: "{app}"; Flags: ignoreversion
+; Affichage (WebView2, Microsoft) : a cote de l'exe, plus rien n'est extrait au lancement.
+Source: "..\build\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; Lanceur sans droits inscrit dans la cle Run (visible dans Gestionnaire des taches > Demarrage)
 Source: "..\build\OptiPCDemarrage.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "OptiPC.ico"; DestDir: "{app}"; Flags: ignoreversion

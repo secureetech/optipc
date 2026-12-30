@@ -279,10 +279,7 @@ namespace OptiPC
             {
                 var exeDir = Path.GetDirectoryName(Application.ExecutablePath);
                 if (!File.Exists(Path.Combine(exeDir, "WebView2Loader.dll")))
-                {
-                    var loaderDir = Deps.Dir != null && File.Exists(Path.Combine(Deps.Dir, "WebView2Loader.dll")) ? Deps.Dir : Path.Combine(exeDir, "runtimes", "win-x64", "native");
-                    CoreWebView2Environment.SetLoaderDllFolderPath(loaderDir);
-                }
+                    CoreWebView2Environment.SetLoaderDllFolderPath(Path.Combine(exeDir, "runtimes", "win-x64", "native"));
             }
             catch { }
             try
