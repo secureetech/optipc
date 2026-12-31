@@ -1,0 +1,29 @@
+# Vérifie l'installateur sur un vrai Windows : choix recommandé, personnalisé, et mise à jour silencieuse. Rien n'est signé ni publié.
+name: Installateur
+
+on:
+  push:
+    paths: ["installer/**", "tests/installateur.ps1", ".github/workflows/installateur.yml"]
+  workflow_dispatch:
+
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        logiciel: [optipc, agent]
+        mode: [recommandee, personnalisee, silencieux]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Essai
+        shell: pwsh
+        run: |
+          $iss = @{ optipc = 'OptiPC'; agent = 'AgentVirtuel'; pdf = 'SecureeTechPDF'; recovery = 'SecureeTechRecovery' }['${{ matrix.logiciel }}']
+          ./tests/installateur.ps1 -Iss "installer/$iss.iss" -Soi ${{ matrix.logiciel }} -Mode ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-${{ matrix.logiciel }}-${{ matrix.mode }}
+          path: captures

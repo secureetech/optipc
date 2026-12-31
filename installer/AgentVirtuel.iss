@@ -41,12 +41,6 @@ SignedUninstaller=yes
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
-[Tasks]
-; Les autres logiciels gratuits, cases décochées : rien n'est installé sans que le client le demande, ni pendant une mise à jour.
-Name: "installoptipc"; Description: "Installer aussi OptiPC — nettoyer et accélérer votre PC (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansOptiPC
-Name: "installpdf"; Description: "Installer aussi SecureeTech PDF — lire, modifier et signer vos PDF (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansPdf
-Name: "installrecovery"; Description: "Installer aussi SecureeTech Recovery — retrouver des fichiers supprimés (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansRecovery
-
 [Dirs]
 ; Dates des messages « autres logiciels », communes a tous les logiciels SecureeTech : jamais plus d'un message toutes les deux semaines.
 Name: "{commonappdata}\SecureeTech\Messages"; Permissions: users-modify
@@ -78,17 +72,11 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Agent virtuel - Mises
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\maj"
 
+#define Soi "agent"
+#include "Recommande.iss"
+
 [Code]
-{ Un logiciel SecureeTech deja present n'est pas propose. }
-function Present(const Id: String): Boolean;
-begin
-  Result := RegKeyExists(HKLM64, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Id + '_is1') or
-            RegKeyExists(HKLM32, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Id + '_is1');
-end;
 function SansAgent(): Boolean; begin Result := not Present('{5D0A7C1E-93B4-4E0B-8B1C-6A41F2C7D9A3}'); end;
-function SansOptiPC(): Boolean; begin Result := not Present('{8E5B2C41-7D3A-4F6B-9A1E-3C7D5F20B914}'); end;
-function SansPdf(): Boolean; begin Result := not Present('{6E2C1B4A-8D3F-4F0B-9C7E-5A1D2E3F4B60}'); end;
-function SansRecovery(): Boolean; begin Result := not Present('{B3F5A2C8-61D4-4E7A-9C2B-7D18E0A4F5C3}'); end;
 
 var
   Icone: Boolean;
@@ -124,30 +112,7 @@ begin
   Result := '';
 end;
 
-{ Installe le logiciel coche par le client, avec son propre installateur, bien visible. }
-procedure InstallerCompagnon(const Url, Fichier, Nom: String);
-var
-  Dest: String;
-  Code: Integer;
-begin
-  Dest := ExpandConstant('{tmp}\' + Fichier);
-  try
-    DownloadTemporaryFile(Url, Fichier, '', nil);
-  except
-    Log('Agent virtuel : telechargement de ' + Nom + ' impossible : ' + GetExceptionMessage);
-    Exit;
-  end;
-  if FileExists(Dest) then
-    Exec(Dest, '', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
-end;
-
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep <> ssPostInstall) or WizardSilent then Exit;
-  if WizardIsTaskSelected('installoptipc') then
-    InstallerCompagnon('https://api.secureetech.com/v1/optipc/download', 'OptiPC-Setup.exe', 'OptiPC');
-  if WizardIsTaskSelected('installpdf') then
-    InstallerCompagnon('https://api.secureetech.com/v1/pdf/download', 'SecureeTechPDF-Setup.exe', 'SecureeTech PDF');
-  if WizardIsTaskSelected('installrecovery') then
-    InstallerCompagnon('https://api.secureetech.com/v1/recovery/download', 'SecureeTechRecovery-Setup.exe', 'SecureeTech Recovery');
+  if CurStep = ssPostInstall then InstallerLesAutres();
 end;
