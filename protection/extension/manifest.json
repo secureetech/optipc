@@ -1,0 +1,137 @@
+{
+  "manifest_version": 3,
+  "name": "SecureeTech Protection",
+  "version": "1.4.0",
+  "description": "Bloque les pubs, les bandeaux cookies, les sites d'arnaque, les faux écrans de virus et la prise en main à distance.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "declarativeNetRequest",
+    "webNavigation",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js",
+        "alerte.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "alerte-page.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*"
+      ],
+      "js": [
+        "youtube-page.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*"
+      ],
+      "js": [
+        "youtube.js"
+      ],
+      "css": [
+        "youtube.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://*.france.tv/*"
+      ],
+      "js": [
+        "francetv-page.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "block/block.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ads",
+        "enabled": true,
+        "path": "rules/ads.json"
+      },
+      {
+        "id": "pubs",
+        "enabled": true,
+        "path": "rules/pubs.json"
+      },
+      {
+        "id": "arnaques1",
+        "enabled": true,
+        "path": "rules/arnaques1.json"
+      },
+      {
+        "id": "arnaques2",
+        "enabled": true,
+        "path": "rules/arnaques2.json"
+      },
+      {
+        "id": "arnaques3",
+        "enabled": true,
+        "path": "rules/arnaques3.json"
+      },
+      {
+        "id": "arnaques4",
+        "enabled": true,
+        "path": "rules/arnaques4.json"
+      }
+    ]
+  },
+  "minimum_chrome_version": "111"
+}

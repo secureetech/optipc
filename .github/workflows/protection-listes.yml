@@ -1,0 +1,28 @@
+# Chaque matin : nouveaux sites d'arnaque pour l'extension SecureeTech Protection (branche « protection-listes »).
+# Site bloque a tort, ou a bloquer tout de suite : l'ajouter dans protection/a-la-main.json.
+name: Protection - arnaques du jour
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  push:
+    branches: [main]
+    paths: ["protection/a-la-main.json", ".github/workflows/protection-listes.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir sortie
+          python3 protection/listes.py jour protection/base-1.4.txt.gz sortie/arnaques-1.4.json
+          cd sortie
+          git init -q -b protection-listes
+          git add . && git -c user.name=protection -c user.email=contact@secureetech.com commit -qm "Arnaques du $(date +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" protection-listes

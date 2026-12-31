@@ -1,0 +1,230 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "requestDomains": [
+    "doubleclick.net",
+    "googlesyndication.com",
+    "googleadservices.com",
+    "googletagservices.com",
+    "adservice.google.com",
+    "pagead2.googlesyndication.com",
+    "securepubads.g.doubleclick.net",
+    "2mdn.net",
+    "adnxs.com",
+    "adsrvr.org",
+    "rubiconproject.com",
+    "pubmatic.com",
+    "criteo.com",
+    "criteo.net",
+    "openx.net",
+    "casalemedia.com",
+    "3lift.com",
+    "sharethrough.com",
+    "districtm.io",
+    "gumgum.com",
+    "bidswitch.net",
+    "smartadserver.com",
+    "adform.net",
+    "yieldmo.com",
+    "media.net",
+    "indexww.com",
+    "contextweb.com",
+    "sonobi.com",
+    "gammaplatform.com",
+    "rfihub.com",
+    "adcolony.com",
+    "inmobi.com",
+    "taboola.com",
+    "outbrain.com",
+    "revcontent.com",
+    "mgid.com",
+    "zemanta.com",
+    "ligatus.com",
+    "plista.com",
+    "spotxchange.com",
+    "spotx.tv",
+    "springserve.com",
+    "innovid.com",
+    "teads.tv",
+    "adsafeprotected.com"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "requestDomains": [
+    "amazon-adsystem.com",
+    "scorecardresearch.com",
+    "moatads.com",
+    "quantserve.com",
+    "quantcount.com",
+    "adroll.com",
+    "bluekai.com",
+    "demdex.net",
+    "everesttech.net",
+    "agkn.com",
+    "rlcdn.com",
+    "serving-sys.com",
+    "flashtalking.com",
+    "mathtag.com",
+    "bidr.io",
+    "crwdcntrl.net",
+    "tapad.com",
+    "adsymptotic.com",
+    "weborama.fr",
+    "weborama.com",
+    "sublime.xyz",
+    "themoneytizer.com",
+    "ayads.co",
+    "madvertise.com",
+    "smartadserver.fr",
+    "ati-host.net",
+    "xiti.com",
+    "at-o.net",
+    "otm-r.com",
+    "adhigh.net",
+    "ad4game.com",
+    "hotjar.com",
+    "fullstory.com",
+    "mouseflow.com",
+    "yandex.ru"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "||youtube.com/pagead/",
+   "resourceTypes": [
+    "script",
+    "xmlhttprequest",
+    "image",
+    "sub_frame",
+    "media",
+    "ping"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "||youtube.com/ptracking",
+   "resourceTypes": [
+    "script",
+    "xmlhttprequest",
+    "image",
+    "sub_frame",
+    "media",
+    "ping"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "||youtube.com/api/stats/ads",
+   "resourceTypes": [
+    "script",
+    "xmlhttprequest",
+    "image",
+    "sub_frame",
+    "media",
+    "ping"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "||youtube.com/get_midroll_",
+   "resourceTypes": [
+    "script",
+    "xmlhttprequest",
+    "image",
+    "sub_frame",
+    "media",
+    "ping"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "||youtube.com/youtubei/v1/log_event",
+   "resourceTypes": [
+    "script",
+    "xmlhttprequest",
+    "image",
+    "sub_frame",
+    "media",
+    "ping"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "||googleads.g.doubleclick.net/pagead/",
+   "resourceTypes": [
+    "script",
+    "xmlhttprequest",
+    "image",
+    "sub_frame",
+    "media",
+    "ping"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "priority": 1,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "||static.doubleclick.net/instream/ad_status.js",
+   "resourceTypes": [
+    "script",
+    "xmlhttprequest",
+    "image",
+    "sub_frame",
+    "media",
+    "ping"
+   ]
+  }
+ }
+]

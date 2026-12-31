@@ -1,0 +1,9 @@
+html[data-st-pub] #player-ads,
+html[data-st-pub] #masthead-ad,
+html[data-st-pub] .ytp-ad-overlay-slot,
+html[data-st-pub] ytd-ad-slot-renderer,
+html[data-st-pub] ytd-display-ad-renderer,
+html[data-st-pub] ytd-promoted-sparkles-web-renderer,
+html[data-st-pub] ytd-in-feed-ad-layout-renderer,
+html[data-st-pub] ytd-rich-item-renderer:has(ytd-ad-slot-renderer),
+html[data-st-pub] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"] { display: none !important; }
