@@ -24,7 +24,7 @@ else {
   function Touche($t) { $w = Get-Process | Where-Object { $_.MainWindowTitle -like 'Installation*' } | Select-Object -First 1
     if ($w) { $sh.AppActivate($w.Id) | Out-Null }; Start-Sleep -Milliseconds 500; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep 2 }
   Start-Process $exe "/LOG=`"$log`""; Start-Sleep 8; Photo 1
-  if ($Mode -eq 'personnalisee') { Touche '{TAB}{TAB}{DOWN}'; Photo 2; 1..3 | ForEach-Object { Touche '{ENTER}'; Photo "suite$_" }; Start-Sleep 20 }
+  if ($Mode -eq 'personnalisee') { Touche '{DOWN}'; Photo 2; 1..3 | ForEach-Object { Touche '{ENTER}'; Photo "suite$_" }; Start-Sleep 20 }
   else { Touche '{ENTER}'; Start-Sleep 3; Photo 2; $n = 0
     while ($n++ -lt 40 -and ($ids.Values | Where-Object { -not (La $_) })) { Start-Sleep 5; if ($n -in 2, 5) { Photo "cours$n" } }; Start-Sleep 8 }
   Photo 'fin'
