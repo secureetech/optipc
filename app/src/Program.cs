@@ -15,7 +15,8 @@ namespace OptiPC
             // l'interface et par les outils qu'il lance) : une analyse ne doit plus figer le PC.
             // Priorite basse, et sur un PC modeste priorite « inactive » sur un seul coeur (mode PC leger).
             LightMode.Apply();
-            Deps.Install();
+            // Avant la 2.4.6, les bibliotheques WebView2 etaient copiees ici : elles sont maintenant dans Program Files.
+            try { var ancien = System.IO.Path.Combine(Log.DataDir, "bin"); if (System.IO.Directory.Exists(ancien)) System.IO.Directory.Delete(ancien, true); } catch { }
             bool atLogon = args.Any(a => string.Equals(a, "-AuDemarrage", StringComparison.OrdinalIgnoreCase));
             bool silent = args.Any(a => string.Equals(a, "-Silent", StringComparison.OrdinalIgnoreCase));
 

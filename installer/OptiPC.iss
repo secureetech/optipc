@@ -55,12 +55,6 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
-; Cross-promo opt-in : propose (sans jamais imposer) les autres logiciels gratuits SecureeTech.
-; Cases DÉCOCHÉES par défaut (Flags: unchecked). En installation silencieuse (mises à jour
-; automatiques d'OptiPC), elles restent décochées, donc rien n'est téléchargé ni installé.
-Name: "installpdf"; Description: "Installer aussi SecureeTech PDF — lire, modifier et signer vos PDF (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansPdf
-Name: "installrecovery"; Description: "Installer aussi SecureeTech Recovery — retrouver des fichiers supprimés (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansRecovery
-Name: "installagent"; Description: "Installer aussi l'Agent virtuel — trouver les pannes et vous guider (gratuit)"; GroupDescription: "Autres outils gratuits SecureeTech (facultatif) :"; Flags: unchecked; Check: SansAgent
 
 [Dirs]
 ; Dates des messages « autres logiciels », communes a tous les logiciels SecureeTech : jamais plus d'un message toutes les deux semaines.
@@ -69,6 +63,10 @@ Name: "{commonappdata}\SecureeTech\Messages"; Permissions: users-modify
 [Files]
 Source: "..\build\OptiPC.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\OptiPC.exe.config"; DestDir: "{app}"; Flags: ignoreversion
+; Affichage (WebView2, Microsoft) : a cote de l'exe, plus rien n'est extrait au lancement.
+Source: "..\build\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; Lanceur sans droits inscrit dans la cle Run (visible dans Gestionnaire des taches > Demarrage)
 Source: "..\build\OptiPCDemarrage.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "OptiPC.ico"; DestDir: "{app}"; Flags: ignoreversion
@@ -106,7 +104,7 @@ Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$a=New-ScheduledTaskAction -Execute '{app}\{#AppExe}' -Argument '-AuDemarrage'; $t=New-ScheduledTaskTrigger -AtLogOn; $s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero); $p=New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Highest; Register-ScheduledTask -TaskName 'OptiPC' -Action $a -Trigger $t -Settings $s -Principal $p -Force"""; StatusMsg: "Lancement automatique au démarrage de Windows…"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#AppExe}"; Description: "Lancer {#AppName}"; Flags: nowait postinstall skipifsilent runascurrentuser
 ; Mise a jour silencieuse lancee par OptiPC : on le relance automatiquement
-Filename: "{app}\{#AppExe}"; Flags: nowait runascurrentuser; Check: WizardSilent
+Filename: "{app}\{#AppExe}"; Flags: nowait runascurrentuser; Check: WizardSilent and not EstCompagnon
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#AppExe}"; Flags: runhidden; RunOnceId: "KillOptiPC"
@@ -117,17 +115,11 @@ Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\SOFTWARE\Microsoft\Windows
 [UninstallDelete]
 Type: filesandordirs; Name: "{commonappdata}\OptiPC"
 
+#define Soi "optipc"
+#include "Recommande.iss"
+
 [Code]
-{ Un logiciel SecureeTech deja present n'est pas propose. }
-function Present(const Id: String): Boolean;
-begin
-  Result := RegKeyExists(HKLM64, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Id + '_is1') or
-            RegKeyExists(HKLM32, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Id + '_is1');
-end;
 function SansAgent(): Boolean; begin Result := not Present('{5D0A7C1E-93B4-4E0B-8B1C-6A41F2C7D9A3}'); end;
-function SansOptiPC(): Boolean; begin Result := not Present('{8E5B2C41-7D3A-4F6B-9A1E-3C7D5F20B914}'); end;
-function SansPdf(): Boolean; begin Result := not Present('{6E2C1B4A-8D3F-4F0B-9C7E-5A1D2E3F4B60}'); end;
-function SansRecovery(): Boolean; begin Result := not Present('{B3F5A2C8-61D4-4E7A-9C2B-7D18E0A4F5C3}'); end;
 
 function NeedsWebView2(): Boolean;
 var
@@ -171,27 +163,6 @@ begin
           RegDeleteKeyIncludingSubkeys(Root, Base + '\' + Keys[I]);
 end;
 
-{ Cross-promo opt-in : telecharge l'installateur officiel (toujours la derniere
-  version, via api.secureetech.com) du logiciel choisi par le client et le lance.
-  L'installateur compagnon s'affiche normalement (pas de /SILENT) : le client voit
-  ce qui s'installe et peut annuler. En cas d'echec (pas de connexion), on ignore
-  sans bloquer l'installation d'OptiPC. }
-procedure InstallerCompagnon(const Url, Fichier, Nom: String);
-var
-  Dest: String;
-  Code: Integer;
-begin
-  Dest := ExpandConstant('{tmp}\' + Fichier);
-  try
-    DownloadTemporaryFile(Url, Fichier, '', nil);
-  except
-    Log('OptiPC : telechargement de ' + Nom + ' impossible : ' + GetExceptionMessage);
-    Exit;
-  end;
-  if FileExists(Dest) then
-    Exec(Dest, '', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
-end;
-
 { Depuis la 2.4.3, l'Agent virtuel est un logiciel a part. Les clients qui l'avaient recu avec OptiPC (2.4.0 a 2.4.2) le gardent :
   son propre installateur prend la place de l'ancienne copie. Sans Internet, on ne touche a rien : ce sera fait a la mise a jour suivante. }
 procedure SeparerAgent();
@@ -223,15 +194,6 @@ begin
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall');
     RemoveDuplicateEntries(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall');
-    { Jamais pendant une mise a jour silencieuse d'OptiPC. }
-    if not WizardSilent then
-    begin
-      if WizardIsTaskSelected('installagent') then
-        InstallerCompagnon('https://api.secureetech.com/v1/agent/download', 'AgentVirtuel-Setup.exe', 'Agent virtuel');
-      if WizardIsTaskSelected('installpdf') then
-        InstallerCompagnon('https://api.secureetech.com/v1/pdf/download', 'SecureeTechPDF-Setup.exe', 'SecureeTech PDF');
-      if WizardIsTaskSelected('installrecovery') then
-        InstallerCompagnon('https://api.secureetech.com/v1/recovery/download', 'SecureeTechRecovery-Setup.exe', 'SecureeTech Recovery');
-    end;
+    InstallerLesAutres();
   end;
 end;
