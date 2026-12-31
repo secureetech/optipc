@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $ids = [ordered]@{ optipc = '{8E5B2C41-7D3A-4F6B-9A1E-3C7D5F20B914}'; pdf = '{6E2C1B4A-8D3F-4F0B-9C7E-5A1D2E3F4B60}'
   recovery = '{B3F5A2C8-61D4-4E7A-9C2B-7D18E0A4F5C3}'; agent = '{5D0A7C1E-93B4-4E0B-8B1C-6A41F2C7D9A3}' }
 New-Item -ItemType Directory -Force build, publish, captures | Out-Null
-foreach ($f in 'build/OptiPC.exe','build/OptiPCDemarrage.exe','build/AgentVirtuel.exe','publish/SecureeTechPDF.exe','publish/SecureeTechRecovery.exe') { Copy-Item C:\Windows\System32\whoami.exe $f }
+foreach ($f in 'build/OptiPC.exe','build/OptiPCDemarrage.exe','build/AgentVirtuel.exe','build/Microsoft.Web.WebView2.Core.dll','build/Microsoft.Web.WebView2.WinForms.dll','build/WebView2Loader.dll','publish/SecureeTechPDF.exe','publish/SecureeTechRecovery.exe') { Copy-Item C:\Windows\System32\whoami.exe $f }
 '<configuration/>' | Set-Content build/OptiPC.exe.config
 Copy-Item C:\Windows\System32\whoami.exe installer/MicrosoftEdgeWebview2Setup.exe
 if (-not (Test-Path app/agent/agent.ico) -and (Test-Path installer/OptiPC.ico)) { New-Item -ItemType Directory -Force app/agent | Out-Null; Copy-Item installer/OptiPC.ico app/agent/agent.ico }
