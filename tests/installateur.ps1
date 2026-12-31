@@ -15,6 +15,8 @@ $iscc = Get-ChildItem "C:\Program Files (x86)\Inno Setup*\ISCC.exe", "C:\Program
 if ($LASTEXITCODE) { throw 'Compilation échouée' }
 function Photo($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height
   [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\captures\$Soi-$Mode-$n.png") }
+Add-Type -Name Souris -Namespace Essai -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.UIntPtr e);'
+function Clic($x, $y) { [Windows.Forms.Cursor]::Position = New-Object Drawing.Point $x, $y; [Essai.Souris]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Essai.Souris]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
 function La($id) { (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${id}_is1") -or (Test-Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\${id}_is1") }
 $exe = (Get-ChildItem Setup/*.exe | Select-Object -First 1).FullName
 $log = "$PWD\captures\$Soi-$Mode.log"
@@ -24,7 +26,7 @@ else {
   function Touche($t) { $w = Get-Process | Where-Object { $_.MainWindowTitle -like 'Installation*' } | Select-Object -First 1
     if ($w) { $sh.AppActivate($w.Id) | Out-Null }; Start-Sleep -Milliseconds 500; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep 2 }
   Start-Process $exe "/LOG=`"$log`""; Start-Sleep 8; Photo 1
-  if ($Mode -eq 'personnalisee') { Touche '{DOWN}'; Photo 2; 1..3 | ForEach-Object { Touche '{ENTER}'; Photo "suite$_" }; Start-Sleep 20 }
+  if ($Mode -eq 'personnalisee') { Clic 260 286; Photo 2; 1..4 | ForEach-Object { Touche '{ENTER}'; Photo "suite$_" }; Start-Sleep 20 }
   else { Touche '{ENTER}'; Start-Sleep 3; Photo 2; $n = 0
     while ($n++ -lt 40 -and ($ids.Values | Where-Object { -not (La $_) })) { Start-Sleep 5; if ($n -in 2, 5) { Photo "cours$n" } }; Start-Sleep 8 }
   Photo 'fin'

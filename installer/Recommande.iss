@@ -113,7 +113,7 @@ begin
   for I := 0 to NB_LOGICIELS - 1 do
     if Logiciels[I].Cle = '{#Soi}' then Moi := Logiciels[I].Nom;
 
-  PageChoix := CreateCustomPage(wpWelcome, 'Choisissez votre installation', 'Vous pouvez installer tous les logiciels gratuits SecureeTech, ou seulement ' + Moi + '.');
+  PageChoix := CreateCustomPage(wpWelcome, 'Choisissez votre installation', 'Vous pouvez installer tous les logiciels gratuits SecureeTech, ou uniquement celui-ci.');
   ChoixTout := Choix('Installation recommandée', 0);
   Texte(Moi + ' et les autres logiciels gratuits SecureeTech', 18, 21, False);
   ChoixSeul := Choix('Installation personnalisée', 50);
@@ -167,9 +167,9 @@ begin
       Ok := False;
       WizardForm.FilenameLabel.Caption := '';
       try
-        WizardForm.StatusLabel.Caption := 'Téléchargement de ' + Logiciels[I].Nom + '…';
+        WizardForm.StatusLabel.Caption := 'Téléchargement : ' + Logiciels[I].Nom + '…';
         DownloadTemporaryFile('https://api.secureetech.com/v1/' + Logiciels[I].Cle + '/download', Logiciels[I].Fichier, '', @Telechargement);
-        WizardForm.StatusLabel.Caption := 'Installation de ' + Logiciels[I].Nom + '…';
+        WizardForm.StatusLabel.Caption := 'Installation : ' + Logiciels[I].Nom + '…';
         Ok := Exec(ExpandConstant('{tmp}\') + Logiciels[I].Fichier, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /COMPAGNON=1', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
       except
         Log(Logiciels[I].Nom + ' : ' + GetExceptionMessage);
